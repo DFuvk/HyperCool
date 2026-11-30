@@ -1,6 +1,8 @@
 # HyperCool - Heat & Battery Fix
 
-![HyperCool](banner.jpg)
+<p align="center">
+  <img src="docs/hypercool-poster.jpg" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
+</p>
 
 KernelSU / Magisk module for Qualcomm and MediaTek phones. Less heat, less battery drain, longer battery life.
 Focused on battery life, not peak performance.
@@ -10,6 +12,10 @@ Focused on battery life, not peak performance.
   <a href="https://github.com/yudharn/HyperCool/stargazers"><img alt="Stars" src="docs/badges/stars.svg"></a>
   <img alt="Android 11+" src="docs/badges/android.svg" />
   <a href="https://github.com/yudharn/HyperCool/releases/latest"><img alt="Latest release" src="docs/badges/release.svg"></a>
+</p>
+
+<p align="center">
+  <img src="docs/hypercool-showcase.jpg" alt="HyperCool showcase: cooler phone, longer battery" width="620" />
 </p>
 
 Everything is configured via WebUI and applied on the next boot. Only lightweight keepers run in the background, and only when enabled.
