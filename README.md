@@ -1,75 +1,78 @@
-# HyperCool - Heat & Battery Fix
+<h1 align="center">HyperCool - Heat & Battery Fix</h1>
 
 <p align="center">
   <img src="docs/hypercool-poster.jpg" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
 </p>
 
 <p align="center">
-  <img src="docs/hypercool-showcase.gif" alt="HyperCool showcase: cooler phone, longer battery" width="100%" />
+  <a href="https://github.com/yudharn/HyperCool/releases/latest"><img alt="Latest release" src="docs/badges/release.svg"></a>
+  <a href="https://github.com/yudharn/HyperCool/releases"><img alt="Downloads" src="docs/badges/downloads.svg"></a>
+  <img alt="Android 11+" src="docs/badges/android.svg" />
+  <a href="https://github.com/yudharn/HyperCool/stargazers"><img alt="Stars" src="docs/badges/stars.svg"></a>
 </p>
-
-KernelSU / Magisk module for Qualcomm and MediaTek phones. Less heat, less battery drain, longer battery life.
-Focused on battery life, not peak performance.
-
-Everything is configured via WebUI and applied on the next boot. Only lightweight keepers run in the background, and only when enabled.
 
 <p align="center">
-  <a href="https://github.com/yudharn/HyperCool/releases"><img alt="Downloads" src="docs/badges/downloads.svg"></a>
-  <a href="https://github.com/yudharn/HyperCool/stargazers"><img alt="Stars" src="docs/badges/stars.svg"></a>
-  <img alt="Android 11+" src="docs/badges/android.svg" />
-  <a href="https://github.com/yudharn/HyperCool/releases/latest"><img alt="Latest release" src="docs/badges/release.svg"></a>
+  KernelSU / Magisk module for Qualcomm and MediaTek phones.<br>
+  Less heat while you game and charge, less drain while the screen is off.
 </p>
 
+<p align="center">
+  <img src="docs/hypercool-showcase.gif" alt="HyperCool WebUI showcase" width="100%" />
+</p>
+
+HyperCool is built for battery life, not peak performance. Everything is set in the WebUI, one switch per feature, and applied at the next boot. Turning a feature off, Revert or uninstalling puts the original values back. Features your phone does not support are skipped, and only a few small keepers run in the background, only for the features you turn on.
+
+## Install
+1. Download the zip from [Releases](https://github.com/yudharn/HyperCool/releases/latest).
+2. Flash it in KernelSU, KernelSU Next, APatch or Magisk, then reboot.
+3. Open the WebUI (Magisk: through MMRL or KsuWebUI), pick a Quick preset or your own switches, Save and reboot.
+
+Updates show up in the root manager through `update.json`. Changes per version: [CHANGELOG.md](CHANGELOG.md).
+
 ## Features
-`Every feature has its own switch in the WebUI. Changes apply at boot; turning a feature off (or uninstalling) restores the original values. Unsupported features are skipped.`
 
-**Heat control**
-- Big / little core, GPU and memory bus frequency caps (with lock), GPU power collapse
-- Calmer CPU governor (WALT / schedutil), kernel touch boost off
-- Background apps on little cores, prime core parking (Qualcomm)
-- CPU keeper: puts the caps back when the ROM undoes them
-- UI blur off and cooler charging
-- Heat guard: lower refresh rate and big-core limit while the battery is hot; can also hold the busiest background apps, stop app optimizing on the charger and turn on Battery Saver with the screen off
-- Pause / bypass charging when hot, at a level or while gaming (charging switch, 0 mA current limit or charger input off; Qualcomm and MediaTek), battery temperature warning that names the busiest app
-- Game battery mode: Android Game Mode with a 60 FPS cap and lower render resolution for games
+**Heat and charging**
+- Heat guard: lower big-core limit and refresh rate while the battery is hot; can also hold the busiest background apps, stop app optimizing on the charger and turn on Battery Saver with the screen off
+- Pause / bypass charging when hot, at a level or while gaming (Qualcomm and MediaTek), cooler charging with a current limit
+- Battery temperature warning that names the busiest app
+- Game battery mode: Android Game Mode with your own FPS cap and render resolution
 
-**Battery drain (kernel)**
-- Adaptive screen-off power profile, deep CPU sleep, UFS power saving
-- Fewer writeback wakeups, kernel debug off, kernel wakelock blocker
-- Screen-off: keep Wi-Fi on, Location / Bluetooth off, mobile data / NFC off (back on at screen-on)
-- 5G off (4G kept) during screen-off and / or while Heat guard cools the phone
-- Hibernate background apps a few minutes after the screen goes off (Protected, default and in-use apps are skipped), plus Hibernate apps now on Home
-- Screen-off drain check: drain per screen-off, time really asleep, alert when high, and the app that kept the phone awake
-- Wake lock hunter and alarm hunter: apps that keep the phone awake or wake it too often are held back
-- F2FS cleanup and app optimization (dex2oat) once a week with the screen off
-- Battery history: 48 h chart of level, temperature and screen-on / screen-off drain, hours at 40 / 45 °C, capacity measured from charges
+**CPU and GPU**
+- Big / little core, GPU and memory bus caps (with lock), GPU power collapse
+- Calmer CPU governor (WALT / schedutil), touch boost off, background apps on little cores, prime core parking (Qualcomm)
+- CPU keeper puts the caps back when the ROM undoes them
+
+**Screen off**
+- Adaptive screen-off profile, deep CPU sleep, UFS power saving
+- Keep Wi-Fi on; Location / Bluetooth, mobile data / NFC and 5G off after a few minutes (back at screen-on)
+- Hibernate background apps a few minutes after screen-off (protected, default and in-use apps skipped)
+- Wake lock hunter and alarm hunter
+- F2FS cleanup and app optimization once a week
 
 **Apps**
 - Keep important apps alive, restrict other user apps
-- Block apps in background (exact alarms too, if you want), disable apps, hibernate never-used apps
+- Block apps in the background (exact alarms too, if you want), disable apps, hibernate never-used apps
 
-**Battery drain (system)**
-- Cached app freezer, aggressive Doze, fewer alarms in Doze, GMS Doze, App Standby, Android background drain monitor, clean the not-optimized list
-- Wi-Fi / BT scanning off, Fast Pair scanning off, slower Bluetooth scans with the screen off, limited background location, network standby saving
+**Standby drain**
+- Cached app freezer, aggressive Doze, fewer alarms in Doze, GMS Doze, App Standby, Android's drain monitor, clean the not-optimized list
+- Wi-Fi / Bluetooth scanning off, Fast Pair off, slower screen-off Bluetooth scans, limited background location
 - Less stats, logging and telemetry; analytics, ad packages and Joyose off
 
-**Long battery**
-- Stronger Battery Saver with auto level, night Battery Saver, staged low-battery mode, screen dimming, Smart Pixels
-- Refresh rate cap, adaptive refresh rate, lower rate for chosen apps, animation scale, lower screen resolution
+**Battery Saver and screen**
+- Stronger Battery Saver with auto level, night Battery Saver, staged low-battery mode, screen dimming
+- Refresh rate cap, adaptive refresh rate, lower rate for chosen apps, Smart Pixels, animation scale, lower resolution
 
 **Extras**
-- Scheduler, I/O and common kernel tuning, balanced system defaults, MiGT / Metis off
-- Faster network connections (TCP / BBR; for speed, not battery)
+- Scheduler, I/O and kernel tuning, balanced system defaults, MiGT / Metis / perfmgr off
 - RAM optimizer, multitasking profile, ZRAM size and compression
-- GMS ads / analytics freeze, log cleanup, vendor diagnostics off
-- Kernel power saving, Energy Aware Scheduler (C-state aware), idle USB / I2C / SPI power saving
-- Fewer background jobs, compact background apps when RAM is low
-- Auto app cache clean, on-demand app optimization, leftover app folder cleanup, boot notification
+- Faster network connections (TCP / BBR, for speed rather than battery)
+- Auto app cache clean, fewer background jobs, compact background apps when RAM is low
 
 **Home**
-- Search, Recent activity and Keeper status
-- Idle drain, battery check, battery history and battery calibration
-- Top battery use, Wake sources (with the apps holding wake locks), CPU use now
+- Quick presets: Recommended, Max battery, Cool gaming, Custom
+- Recent activity, keeper status, search
+- Battery check, battery history, idle drain, top battery use, wake sources, CPU use now, battery calibration
+- Bug report in one tap
 
 ## Requirements
 - Android 11+
@@ -79,8 +82,8 @@ Everything is configured via WebUI and applied on the next boot. Only lightweigh
 ## Files
 - `/data/adb/hypercool/config.conf` settings
 - `/data/adb/hypercool/status.conf` last boot result
-- `/data/adb/hypercool/boot.log` log
-- `sh /data/adb/hypercool/restore.sh --all` restore every system change by hand
+- `/data/adb/hypercool/boot.log` boot log
+- `sh /data/adb/hypercool/restore.sh --all` puts every system change back by hand
 
 ## Credits
 - Frosty by Drsexo
