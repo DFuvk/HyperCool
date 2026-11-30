@@ -4,6 +4,10 @@
   <img src="docs/hypercool-poster.jpg" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
 </p>
 
+<p align="center">
+  <img src="docs/hypercool-showcase.gif" alt="HyperCool showcase: cooler phone, longer battery" width="100%" />
+</p>
+
 KernelSU / Magisk module for Qualcomm and MediaTek phones. Less heat, less battery drain, longer battery life.
 Focused on battery life, not peak performance.
 
@@ -14,86 +18,7 @@ Focused on battery life, not peak performance.
   <a href="https://github.com/yudharn/HyperCool/releases/latest"><img alt="Latest release" src="docs/badges/release.svg"></a>
 </p>
 
-<p align="center">
-  <img src="docs/hypercool-showcase.gif" alt="HyperCool showcase: cooler phone, longer battery" width="100%" />
-</p>
-
 Everything is configured via WebUI and applied on the next boot. Only lightweight keepers run in the background, and only when enabled.
-
-## Screenshots
-
-<table align="center">
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/home.png" alt="Home" width="200" /><br />
-      <b>Home</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/heat-control.png" alt="Heat control" width="200" /><br />
-      <b>Heat control</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/battery-drain.png" alt="Battery drain (kernel)" width="200" /><br />
-      <b>Battery drain (kernel)</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/protected-apps.png" alt="Protected and blocked apps" width="200" /><br />
-      <b>Protected apps</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/battery-calibration.png" alt="Battery calibration" width="200" /><br />
-      <b>Battery calibration</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/long-battery.png" alt="Long battery" width="200" /><br />
-      <b>Long battery</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/advanced.png" alt="Advanced and experimental" width="200" /><br />
-      <b>Advanced</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/extra-kernel-tuning.png" alt="Extra kernel tuning" width="200" /><br />
-      <b>Extra kernel tuning</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/ram-management.png" alt="RAM management" width="200" /><br />
-      <b>RAM management</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/google-services.png" alt="Google services and telemetry" width="200" /><br />
-      <b>Google services</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/storage.png" alt="Storage" width="200" /><br />
-      <b>Storage</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/app-cache.png" alt="App cache and optimize apps" width="200" /><br />
-      <b>App cache</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/appearance-status.png" alt="Appearance and configuration" width="200" /><br />
-      <b>Tools</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/extra-power-saving.png" alt="Extra power saving" width="200" /><br />
-      <b>Extra power saving</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/battery-drain-system.png" alt="Battery drain (system)" width="200" /><br />
-      <b>Battery drain (system)</b>
-    </td>
-  </tr>
-</table>
 
 ## Features
 `Every feature has its own switch in the WebUI. Changes apply at boot; turning a feature off (or uninstalling) restores the original values. Unsupported features are skipped.`
