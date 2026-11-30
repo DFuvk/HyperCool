@@ -11,14 +11,14 @@
 KernelSU / Magisk module for Qualcomm and MediaTek phones. Less heat, less battery drain, longer battery life.
 Focused on battery life, not peak performance.
 
+Everything is configured via WebUI and applied on the next boot. Only lightweight keepers run in the background, and only when enabled.
+
 <p align="center">
   <a href="https://github.com/yudharn/HyperCool/releases"><img alt="Downloads" src="docs/badges/downloads.svg"></a>
   <a href="https://github.com/yudharn/HyperCool/stargazers"><img alt="Stars" src="docs/badges/stars.svg"></a>
   <img alt="Android 11+" src="docs/badges/android.svg" />
   <a href="https://github.com/yudharn/HyperCool/releases/latest"><img alt="Latest release" src="docs/badges/release.svg"></a>
 </p>
-
-Everything is configured via WebUI and applied on the next boot. Only lightweight keepers run in the background, and only when enabled.
 
 ## Features
 `Every feature has its own switch in the WebUI. Changes apply at boot; turning a feature off (or uninstalling) restores the original values. Unsupported features are skipped.`
