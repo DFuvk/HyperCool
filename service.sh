@@ -143,6 +143,12 @@ f_scan_off
 f_loc_throttle
 f_net_save
 f_standby
+f_alarm_quota
+f_drain_monitor
+f_fastpair_off
+f_ble_soff
+f_dozewl_clean
+f_app_hib
 f_stats_reduce
 f_tracking_off
 f_debloat
@@ -207,11 +213,15 @@ fi
 
 # ---------- 5G off: boot clean-up, then the triggers of the two keepers below ----------
 f_nr_off
+# protected apps for the keepers (wake lock / alarm hunter, Heat guard, low battery)
+hc_write_protected
+# Battery Saver and low-battery changes of the last boot, before the keepers start
+hc_saver_boot
 
 # ---------- screen-off profile keeper (after everything else, so it saves the final values) ----------
 f_soff_prof
 
-# ---------- heat guard keeper (experimental) ----------
+# ---------- heat guard keeper ----------
 f_heat_guard
 f_nr_off_status
 
@@ -226,6 +236,7 @@ cp -f "$HC_BOOTCFG" "$HC_DATA/last_applied.conf"
 cp -f "$MODDIR/common/restore.sh" "$HC_DATA/restore.sh"
 cp -f "$MODDIR/common/radio.sh" "$HC_DATA/radio.sh"
 cp -f "$MODDIR/common/nr.sh" "$HC_DATA/nr.sh"
+cp -f "$MODDIR/common/saver.sh" "$HC_DATA/saver.sh"
 cp -f "$MODDIR/common/heat_watch.sh" "$HC_DATA/heat_watch.sh"
 cp -f "$MODDIR/common/rr_watch.sh" "$HC_DATA/rr_watch.sh"
 cp -f "$MODDIR/common/soff_restore.sh" "$HC_DATA/soff_restore.sh"

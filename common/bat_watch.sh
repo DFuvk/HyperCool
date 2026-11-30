@@ -29,7 +29,9 @@ BP=${HC_BPROC:-/proc}
 PS=$HC_SYS/class/power_supply
 PAUSE=${1:-0}; PT=${2:-0}; PL=${3:-0}; HOW=${4:-auto}; HIST=${5:-0}; WARN=${6:-0}; WT=${7:-450}; GAME=${8:-0}; GSCR=${9:-1}
 WCAUSE=${10:-1}; WRISE=${11:-0}
-for _a in "$PAUSE" "$PT" "$PL" "$HIST" "$WARN" "$WT" "$GAME" "$GSCR" "$WCAUSE" "$WRISE"; do case "$_a" in ''|*[!0-9]*) exit 1 ;; esac; done
+# low-battery mode: <on 0|1> <stage 1 level %> <stages used, e.g. 1234>; night saver: <HHMM-HHMM or 0>
+LBON=${12:-0}; LBT1=${13:-20}; LBST=${14:-1234}; NSV=${15:-0}
+for _a in "$PAUSE" "$PT" "$PL" "$HIST" "$WARN" "$WT" "$GAME" "$GSCR" "$WCAUSE" "$WRISE" "$LBON" "$LBT1"; do case "$_a" in ''|*[!0-9]*) exit 1 ;; esac; done
 case "$HOW" in auto|bypass|cut) ;; *) HOW=auto ;; esac
 PIDF=$HC_DATA/bat_watch.pid
 STATE=$HC_DATA/bat_watch.state
@@ -40,6 +42,10 @@ CSV=$HC_DATA/bat_hist.csv
 STEP=${HC_BSTEP:-20}; ISTEP=${HC_BSTEP_IDLE:-60}; LSTEP=${HC_BSTEP_LIM:-5}; HSTEP=${HC_BHIST:-300}
 VER=${HC_BVER:-6}; MINP=${HC_BMIN:-120}; LOW=15
 [ -f "$MODDIR/common/klog.sh" ] && . "$MODDIR/common/klog.sh" || { klog() { :; }; kstop() { :; }; }
+# Battery Saver owners and the low-battery changes (common/saver.sh)
+if [ -f "$MODDIR/common/saver.sh" ]; then . "$MODDIR/common/saver.sh"; else LBON=0; NSV=0; fi
+case "$NSV" in [0-2][0-9][0-5][0-9]-[0-2][0-9][0-5][0-9]) ;; *) NSV=0 ;; esac
+case "$LBST" in ''|*[!1-4]*) LBST=1234 ;; esac
 
 _old=$(cat "$PIDF" 2>/dev/null)
 case "$_old" in ''|*[!0-9]*) ;; *)
@@ -444,6 +450,7 @@ hist_tick() {
   [ $((_now - HLAST)) -ge "$HSTEP" ] || [ "$_hp" != "$HPLUG" ] || [ "$PAUSED" != "$HPAUSE" ] || return 0
   _hs=0; screen_on && _hs=1
   echo "$_now,$_l,${_t:-},$_hp,$_hs,$PAUSED" >> "$CSV"
+  hx_flush
   HLAST=$_now; HPLUG=$_hp; HPAUSE=$PAUSED; HN=$((HN + 1))
   # the last 48 h (cut back only now and then)
   if [ "$HN" -gt 1300 ]; then
@@ -452,9 +459,129 @@ hist_tick() {
   fi
 }
 
+# ---------------------------------------------------------------- heat exposure (with Battery history)
+# heat.days: <YYYY-MM-DD> <seconds read> <seconds at 40 C or more> <seconds at 45 C or more>, last 8 days
+HDAYS=$HC_DATA/heat.days
+HX_T=0; HX_C=0; HX_40=0; HX_45=0
+hx_tick() {
+  [ "$HIST" = 1 ] && [ -n "$_t" ] || return 0
+  _xn=$(date +%s)
+  if [ "$HX_T" -gt 0 ]; then
+    # a gap (deep sleep) counts at most 15 min: the temperature in between is not known
+    _xd=$((_xn - HX_T)); [ "$_xd" -gt 900 ] && _xd=900; [ "$_xd" -lt 0 ] && _xd=0
+    HX_C=$((HX_C + _xd))
+    [ "$HX_TP" -ge 400 ] && HX_40=$((HX_40 + _xd))
+    [ "$HX_TP" -ge 450 ] && HX_45=$((HX_45 + _xd))
+  fi
+  HX_T=$_xn; HX_TP=$_t
+}
+hx_flush() {
+  [ "$HX_C" -gt 0 ] || return 0
+  _xday=$(date +%Y-%m-%d)
+  { cat "$HDAYS" 2>/dev/null; } | awk -v d="$_xday" -v c="$HX_C" -v a="$HX_40" -v b="$HX_45" '
+    $1 == d { c += $2; a += $3; b += $4; next } NF == 4 { l[++n] = $0 }
+    END { s = (n > 7) ? n - 6 : 1; for (i = s; i <= n; i++) print l[i]; print d, c, a, b }' > "$HDAYS.$$" &&
+    mv -f "$HDAYS.$$" "$HDAYS"
+  rm -f "$HDAYS.$$"
+  HX_C=0; HX_40=0; HX_45=0
+}
+# ---------------------------------------------------------------- capacity measured while charging
+# a charge of 30% or more: charge counter gained / % gained -> mAh of a full battery (cap.log, last 10)
+CAPLOG=$HC_DATA/cap.log
+CS_L=""; CS_C=""
+cap_tick() {
+  [ "$HIST" = 1 ] && [ -n "$_l" ] || return 0
+  _cc=$(rd "$PS/battery/charge_counter"); case "$_cc" in ''|*[!0-9]*) return 0 ;; esac
+  if plugged && [ "$(bstatus)" = Charging ]; then
+    [ -n "$CS_L" ] || { CS_L=$_l; CS_C=$_cc; }
+    CS_LL=$_l; CS_CC=$_cc
+    return 0
+  fi
+  # session over (unplugged, full or paused): count it once
+  if [ -n "$CS_L" ] && [ -n "$CS_LL" ]; then
+    _cdl=$((CS_LL - CS_L)); _cdc=$((CS_CC - CS_C))
+    if [ "$_cdl" -ge 30 ] && [ "$_cdc" -gt 0 ]; then
+      # charge_counter is in uAh: mAh of 100% = gained uAh * 100 / gained % / 1000
+      _cm=$((_cdc / 10 / _cdl))
+      if [ "$_cm" -ge 1000 ] && [ "$_cm" -le 20000 ]; then
+        { tail -n 9 "$CAPLOG" 2>/dev/null; echo "$(date +%s)|$CS_L|$CS_LL|$_cm"; } > "$CAPLOG.$$" && mv -f "$CAPLOG.$$" "$CAPLOG"
+        rm -f "$CAPLOG.$$"
+      fi
+    fi
+  fi
+  CS_L=""; CS_C=""; CS_LL=""; CS_CC=""
+}
+# ---------------------------------------------------------------- low-battery mode (LBON=1)
+# stage 1 at LBT1 % (20/25/30): Battery Saver; 2 at 15 %: Data Saver (Play services and protected apps
+# keep data); 3 at 10 %: user apps not on screen to the rare bucket; 4 at 5 %: background processes
+# closed once (am kill-all: what is cached, nothing on screen, no service that runs). Each stage is left
+# 3 % above its level, or at once on the charger, and puts back what it changed.
+LBS=0
+lb_T() { case "$1" in 1) echo "$LBT1" ;; 2) echo 15 ;; 3) echo 10 ;; 4) echo 5 ;; esac; }
+lb_use() { case "$LBST" in *"$1"*) return 0 ;; esac; return 1; }
+lb_enter() {
+  lb_use "$1" || return 0
+  case "$1" in
+    1) saver_want low 1 ;;
+    2) low_ds_on ;;
+    3) low_bk_on ;;
+    4) am kill-all </dev/null >/dev/null 2>&1 ;;
+  esac
+}
+lb_leave() {
+  case "$1" in
+    1) saver_want low 0 ;;
+    2) low_ds_off ;;
+    3) low_bk_off ;;
+  esac
+}
+lb_tick() {
+  [ "$LBON" = 1 ] && [ -n "$_l" ] || return 0
+  _lt=0
+  if ! plugged; then
+    for _k in 1 2 3 4; do [ "$_l" -le "$(lb_T "$_k")" ] && _lt=$_k; done
+    # hysteresis: a stage is left only 3 % above its level
+    while [ "$_lt" -lt "$LBS" ] && [ "$_l" -le $(( $(lb_T "$LBS") + 3 )) ]; do _lt=$LBS; done
+  fi
+  [ "$_lt" = "$LBS" ] && return 0
+  if [ "$_lt" -gt "$LBS" ]; then
+    _k=$((LBS + 1)); _lw=""
+    while [ "$_k" -le "$_lt" ]; do
+      lb_use "$_k" && { lb_enter "$_k"; _lw="$_lw${_lw:+, }$(lb_name "$_k")"; }
+      _k=$((_k + 1))
+    done
+    [ -n "$_lw" ] && klog battery "Low battery: stage $_lt" "${_l}%: $_lw"
+  else
+    _k=$LBS
+    while [ "$_k" -gt "$_lt" ]; do lb_leave "$_k"; _k=$((_k - 1)); done
+    klog battery "Low battery: $([ "$_lt" = 0 ] && echo "mode left" || echo "back to stage $_lt")" "${_l}%$(plugged && echo ", charging"): changes put back"
+  fi
+  LBS=$_lt
+  saver_sync
+}
+lb_name() { case "$1" in 1) echo "Battery Saver on" ;; 2) echo "Data Saver on" ;; 3) echo "idle apps to rare" ;; 4) echo "background closed" ;; esac; }
+lb_stop() { [ "$LBS" -gt 0 ] || return 0; _k=$LBS; while [ "$_k" -gt 0 ]; do lb_leave "$_k"; _k=$((_k - 1)); done; LBS=0; }
+# ---------------------------------------------------------------- night saver (NSV=HHMM-HHMM)
+NSW=0
+ns_tick() {
+  [ "$NSV" != 0 ] || return 0
+  # "1" in front: 0700 and the like stay plain decimal numbers for every shell
+  _nh=1$(date +%H%M); _na=1${NSV%-*}; _nb=1${NSV#*-}; _nw=0
+  if [ "$_na" -le "$_nb" ]; then [ "$_nh" -ge "$_na" ] && [ "$_nh" -lt "$_nb" ] && _nw=1
+  else { [ "$_nh" -ge "$_na" ] || [ "$_nh" -lt "$_nb" ]; } && _nw=1; fi
+  plugged && _nw=0
+  if [ "$_nw" != "$NSW" ]; then
+    NSW=$_nw; saver_want night "$_nw"; saver_sync
+    [ "$_nw" = 1 ] && klog battery "Night saver" "Battery Saver on until $(echo "${_nb#1}" | sed 's/^\(..\)/\1:/')"
+  elif [ "$_nw" = 1 ]; then
+    # you may have turned it off, or unplugged meanwhile: saver_sync respects that
+    saver_sync
+  fi
+}
+
 _nlast=0; _nkey=x
 note() {
-  _nn=$(date +%s); _k="$PAUSED$POK$WARNED$PWHY"
+  _nn=$(date +%s); _k="$PAUSED$POK$WARNED$PWHY$LBS$NSW"
   [ "$_k" != "$_nkey" ] || [ $((_nn - _nlast)) -ge 600 ] || return 0
   _nkey=$_k; _nlast=$_nn
   {
@@ -465,6 +592,8 @@ note() {
     [ "$PAUSE" = 1 ] && [ "$GAME" = 1 ] && printf ' gaming=%s game_bypasses=%s' "$([ "$PAUSED" = 1 ] && [ "$PWHY" = game ] && echo on || echo off)" "$NGAME"
     [ "$WARN" = 1 ] && printf ' warnings=%s' "$NWARN"
     [ "$HIST" = 1 ] && printf ' samples=%s' "$HN"
+    [ "$LBON" = 1 ] && printf ' low_stage=%s' "$LBS"
+    [ "$NSV" != 0 ] && printf ' night_saver=%s' "$([ "$NSW" = 1 ] && echo on || echo off)"
     printf ' last=%s\n' "$(date '+%H:%M:%S')"
   } > "$STATE"
 }
@@ -484,6 +613,9 @@ WHY=""
 stop() {
   pause_off
   rel_save
+  lb_stop; low_release >/dev/null 2>&1
+  if [ "$LBON" = 1 ] || [ "$NSV" != 0 ]; then saver_want low 0; saver_want night 0; saver_sync; fi
+  hx_flush
   [ -n "$WHY" ] && kstop battery "$WHY"
   [ "$(cat "$PIDF" 2>/dev/null)" = "$$" ] && rm -f "$PIDF"
   exit 0
@@ -500,13 +632,19 @@ while :; do
   [ "$PAUSE" = 1 ] && ! on chg_pause && { PAUSE=0; POK=0; pause_off; }
   [ "$HIST" = 1 ] && ! on bat_hist && HIST=0
   [ "$WARN" = 1 ] && ! on temp_warn && WARN=0
-  [ "$PAUSE" = 0 ] && [ "$HIST" = 0 ] && [ "$WARN" = 0 ] && { WHY="turned off in the settings"; stop; }
-  [ "$POK" = 0 ] && [ "$HIST" = 0 ] && [ "$WARN" = 0 ] && { WHY="charging pause not possible on this phone"; stop; }
+  [ "$LBON" = 1 ] && ! on low_bat && { lb_stop; saver_want low 0; saver_sync; LBON=0; }
+  [ "$NSV" != 0 ] && ! on night_saver && { saver_want night 0; saver_sync; NSV=0; NSW=0; }
+  [ "$PAUSE" = 0 ] && [ "$HIST" = 0 ] && [ "$WARN" = 0 ] && [ "$LBON" = 0 ] && [ "$NSV" = 0 ] && { WHY="turned off in the settings"; stop; }
+  [ "$POK" = 0 ] && [ "$HIST" = 0 ] && [ "$WARN" = 0 ] && [ "$LBON" = 0 ] && [ "$NSV" = 0 ] && { WHY="charging pause not possible on this phone"; stop; }
   _t=$(temp) || _t=""
   _l=$(level) || _l=""
   pause_tick
   warn_tick
+  hx_tick
   hist_tick
+  cap_tick
+  lb_tick
+  ns_tick
   note
   if [ "$PAUSED" = 1 ] && [ "$PKIND" = limit ]; then sleep "$LSTEP"
   elif plugged || [ "$PAUSED" = 1 ]; then sleep "$STEP"; else sleep "$ISTEP"; fi

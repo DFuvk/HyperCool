@@ -79,6 +79,12 @@ main{max-width:760px;margin:0 auto;padding:6px 16px 0}
 /* section headers */
 .sh{font-size:20px;font-weight:600;margin:28px 8px 8px;color:var(--on);letter-spacing:-.2px}
 .ssub{margin:2px 8px 12px;font-size:13px;color:var(--dim)}
+.ssub.pintro{margin:4px 8px 4px}
+.jump{display:flex;gap:8px;overflow-x:auto;padding:6px 8px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.jump::-webkit-scrollbar{display:none}
+.jump button{flex:none;border:1px solid var(--outline);background:transparent;color:inherit;font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.jump button:active{opacity:.6}
+section.grp{scroll-margin-top:72px}
 
 /* grouped list (Material You) */
 .group{display:flex;flex-direction:column;gap:12px}
@@ -123,6 +129,7 @@ main{max-width:760px;margin:0 auto;padding:6px 16px 0}
 .t-only{background:rgba(var(--c-only),var(--ta));color:rgb(var(--c-only))}
 .t-safe{background:rgba(var(--c-safe),var(--ta));color:rgb(var(--c-safe))}
 .t-exp{background:rgba(var(--c-exp),var(--ta));color:rgb(var(--c-exp))}
+.tag.t-new{background:var(--pri);color:var(--onpri);font-weight:600}
 .riskline{font-size:13px;color:var(--on2);margin:0 0 8px}
 .st{display:inline-flex;align-items:center;font-size:13px;font-weight:500;line-height:1;padding:4px 9px;border-radius:6px;background:var(--surf3);color:var(--on2)}
 .st.applied{background:rgba(var(--c-safe),var(--ta));color:var(--ok)}
@@ -231,6 +238,10 @@ textarea:disabled{opacity:.45}
 .linkbtn{background:var(--pricont);color:var(--onpricont);border:0;border-radius:var(--r-btn);padding:8px 14px;min-height:44px;min-width:44px;font-size:14px;font-weight:500;cursor:pointer}
 .linkbtn:disabled{opacity:.45}
 .xh{font-size:13px;font-weight:500;color:var(--dim);margin:28px 0 8px}
+.xdet>summary.xh{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}
+.xdet>summary.xh::-webkit-details-marker{display:none}
+.xdet>summary.xh::after{content:'';width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.xdet[open]>summary.xh::after{transform:rotate(225deg) translateY(-1px)}
 .xlist{margin:0;padding:10px 12px 10px 28px;background:var(--surf2);border-radius:var(--r-input);font:13px/1.55 ui-monospace,monospace;color:var(--on2)}
 .xlist li{margin:2px 0;word-break:break-word}
 
@@ -546,6 +557,7 @@ html[data-style="mono"],html[data-style="mono"] body{
 [data-style="mono"] .state.ok{color:var(--on)}
 [data-style="mono"] .state.warn{color:var(--on2)}
 [data-style="mono"] .state.warn i{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor}
+[data-style="mono"] .tag.t-new{background:var(--on);color:var(--bg,#000);border-color:transparent;font-weight:600}
 [data-style="mono"] .tag.t-mod{color:var(--on2);border-style:dashed;border-color:color-mix(in srgb,var(--on) 28%,transparent)}
 [data-style="mono"] .st.pending{color:var(--on)}
 
@@ -610,9 +622,10 @@ html[data-style="mono"],html[data-style="mono"] body{
   // accent palettes (Material 3 roles, dark and light):
   // primary, on primary, primary container, on primary container, secondary container, on secondary container
   var PRESETS = [
-    // HyperCool's own colour: Glacier, the accent of the original HyperCool look
-    { id: 'glacier', n: 'HyperCool (Glacier)', sub: 'The original HyperCool colour', sw: 'linear-gradient(135deg,#64d9f1,#09505c)',
-      d: ['#64d9f1', '#023740', '#09505c', '#b0effd', '#2c4d54', '#c5eaf3'], l: ['#096a7a', '#ffffff', '#b0effd', '#002027', '#c5eaf3', '#002027'] },
+    // HyperCool's own colour: the plum circle and the pink snowflake of the HyperCool logo
+    // (id stays 'glacier' so a colour picked in an older build is kept)
+    { id: 'glacier', n: 'HyperCool', sub: 'The original HyperCool colour', sw: 'url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%23ffd4e7%27%20stroke-width=%272.2%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M12%202v20M3.3%207l17.4%2010M20.7%207L3.3%2017%27/%3E%3Cpath%20d=%27M9.5%203.5L12%206l2.5-2.5M9.5%2020.5L12%2018l2.5%202.5%27/%3E%3Cpath%20d=%27M3.6%2010.4l3.4-.9-.9-3.4M20.4%2013.6l-3.4.9.9%203.4%27/%3E%3Cpath%20d=%27M6.1%2017.9l.9-3.4-3.4-.9M17.9%206.1l-.9%203.4%203.4.9%27/%3E%3C/svg%3E) center / 64% no-repeat, radial-gradient(circle at 50% 50%,#8a3a63,#5e2545)',
+      d: ['#ffb1d5', '#5a1a3c', '#7b3358', '#ffd4e7', '#5e2545', '#ffd9e8'], l: ['#7b3358', '#ffffff', '#ffd4e7', '#5e2545', '#ffd9e8', '#3d0f27'] },
     { id: 'blue', n: 'Blue', d: ['#b2c5ff', '#182e60', '#304578', '#dae2ff', '#404659', '#dce2f9'], l: ['#495d92', '#ffffff', '#dae2ff', '#304578', '#dce2f9', '#404659'] },
     { id: 'cyan', n: 'Cyan', d: ['#85d1e8', '#003641', '#004e5d', '#afecff', '#344a51', '#cee7ef'], l: ['#00687b', '#ffffff', '#afecff', '#004e5d', '#cee7ef', '#344a51'] },
     { id: 'green', n: 'Green', d: ['#98d4a3', '#003919', '#17512c', '#b4f1be', '#394b3b', '#d3e8d3'], l: ['#316a41', '#ffffff', '#b4f1be', '#17512c', '#d3e8d3', '#394b3b'] },
@@ -901,6 +914,10 @@ html[data-style="mono"],html[data-style="mono"] body{
     <div class="ccard kp-card"><ul class="kp-log" id="kp-list"><li class="kp-empty">Reading&hellip;</li></ul>
       <div class="kp-acts"><button class="btn tonal" id="kp-log">Show all</button></div></div>
 
+    <h2 class="sh">Quick presets</h2>
+    <p class="ssub">Loads a set of values. Press Save to keep them.</p>
+    <div class="group" id="presets"></div>
+
     <h2 class="sh">Keeper status</h2>
     <div class="ccard kp-card ks-card">
       <button class="ks-head" id="ks-head" aria-expanded="false" aria-controls="ks-body"><span class="ks-sum" id="ks-sum">Reading&hellip;</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></svg></span></button>
@@ -945,9 +962,6 @@ html[data-style="mono"],html[data-style="mono"] body{
       <button class="btn fill" id="bcal-btn">Start</button>
     </div>
 
-    <h2 class="sh">Quick presets</h2>
-    <p class="ssub">Loads a set of values. Press Save to keep them.</p>
-    <div class="group" id="presets"></div>
   </section>
 
   <!-- KERNEL -->
@@ -1115,30 +1129,54 @@ html[data-style="mono"],html[data-style="mono"] body{
   var DOZE_AGGRESSIVE = 'light_after_inactive_to=15000,light_pre_idle_to=30000,light_idle_to=900000,light_max_idle_to=1800000,inactive_to=60000,sensing_to=0,locating_to=0,motion_inactive_to=0,idle_after_inactive_to=0,idle_pending_to=60000,quick_doze_delay_to=15000,idle_to=3600000,max_idle_to=21600000';
   var SAVER_DEFAULT = 'advertise_is_enabled=true,enable_datasaver=false,disable_launch_boost=true,disable_vibration=false,disable_animation=false,soundtrigger_mode=1,defer_full_backup=true,defer_keyvalue_backup=true,enable_firewall=true,location_mode=3,enable_brightness_adjustment=false,force_all_apps_standby=true,force_background_check=true,disable_optional_sensors=true,disable_aod=true,enable_quick_doze=true,enable_night_mode=true';
 
+  // grouped by what you want to do; "keys" sets the order inside a group (a feature not listed keeps its own group)
   var SECTIONS = [
-    { id: 'heat', title: 'Heat control', color: 'var(--hot)',
-      sub: 'Keeps big cores, GPU and charging away from their hottest operating points' },
-    { id: 'kdrain', title: 'Battery drain (kernel)', color: '#ffb36b',
-      sub: 'Lets the SoC and storage stay in deep sleep longer and wake less often' },
-    { id: 'protect', title: 'Protected and blocked apps', color: '#c79bff',
-      sub: 'Keep important apps alive, or block others in the background' },
-    { id: 'rdrain', title: 'Battery drain (system)', color: 'var(--cool)',
-      sub: 'Standby drain from apps, Google services and ROM services' },
-    { id: 'saver', title: 'Long battery', color: '#8be08b',
-      sub: 'Stronger Battery Saver and screen savings' },
+    // Kernel tab
+    { id: 'heat', title: 'Heat and charging', color: 'var(--hot)',
+      sub: 'A cooler phone while gaming, charging or in the sun',
+      keys: ['heat_guard', 'temp_warn', 'charge_cool', 'chg_pause', 'game_mode'] },
+    { id: 'cpu', title: 'CPU and GPU limits', color: '#ffb36b',
+      sub: 'Lower top speeds: less heat and drain, a little less peak performance',
+      keys: ['cpu_cap', 'cpu_cap_little', 'gpu_cap', 'bus_cap', 'gpu_idle', 'walt_tune', 'input_boost_off', 'bg_cpuset', 'prime_park'] },
+    { id: 'kdrain', title: 'Deep sleep', color: '#ffb36b',
+      sub: 'The chip and storage sleep longer and wake up less often',
+      keys: ['cpu_idle', 'ufs_pm', 'vm_tune', 'io_tune', 'debug_off', 'wakelock_block'] },
+    // System tab
+    { id: 'soff', title: 'Screen off', color: 'var(--cool)',
+      sub: 'Less drain while the phone lies in your pocket or on the table',
+      keys: ['soff_prof', 'wifi_keep', 'soff_radio', 'soff_data', 'nr_off', 'wl_hunt', 'alarm_hunt'] },
+    { id: 'protect', title: 'Apps', color: '#c79bff',
+      sub: 'Keep the apps you need alive, limit or put to sleep the others',
+      keys: ['protect_apps', 'app_bucket', 'bg_block', 'hibernate', 'app_hib', 'app_disable'] },
+    { id: 'rdrain', title: 'Standby drain', color: 'var(--cool)',
+      sub: 'Android Doze, Google services and background scanning',
+      keys: ['doze_aggr', 'gms_doze', 'standby', 'app_freezer', 'drain_monitor', 'alarm_quota', 'dozewl_clean', 'scan_off', 'loc_throttle', 'net_save', 'fastpair_off', 'ble_soff', 'devcfg_lock'] },
+    { id: 'saver', title: 'Battery Saver', color: '#8be08b',
+      sub: 'When and how strongly Battery Saver works',
+      keys: ['saver_policy', 'saver_trigger', 'low_bat', 'night_saver', 'saver_dim'] },
+    { id: 'screen', title: 'Screen', color: '#8be08b',
+      sub: 'Refresh rate, resolution and effects: the screen uses the most power',
+      keys: ['refresh_rate', 'rr_adapt', 'rr_app', 'screen_res', 'smart_px', 'anim_scale', 'blur_off'] },
+    { id: 'bcheck', title: 'Battery check and history', color: '#ffb36b',
+      sub: 'See where the battery goes (these only watch, they change nothing)',
+      keys: ['drain_alert', 'bat_hist'] },
+    { id: 'priv', title: 'Telemetry and logs', color: 'var(--on2)',
+      sub: 'Less data collection and logging in the background',
+      keys: ['tracking_off', 'stats_reduce', 'debug_props', 'log_reduce', 'debloat', 'joyose_off'] },
     { id: 'adv', title: 'Advanced', color: 'var(--on2)', sub: 'Timing of the one-shot apply and boot notification' },
+    // Extras tab
+    { id: 'xpower', title: 'Extra power saving', color: '#8be08b',
+      sub: 'Kernel power-saving switches and less background memory work' },
+    { id: 'xram', title: 'RAM', color: '#c79bff',
+      sub: 'Memory, zram and how many apps stay open' },
+    { id: 'xstore', title: 'Storage and app cache', color: 'var(--cool)',
+      sub: 'App-cache cleaning, F2FS garbage collection and weekly app optimization' },
     { id: 'xk', title: 'Extra kernel tuning', color: '#ffb36b',
       sub: 'Extra kernel tweaks, safe options are on by default' },
-    { id: 'xram', title: 'RAM management', color: '#c79bff',
-      sub: 'VM, zram and low-memory-killer tuning' },
     { id: 'xgoogle', title: 'Google services and telemetry', color: 'var(--cool)',
       sub: 'GMS ads/analytics and more telemetry off' },
     { id: 'xlog', title: 'Logging and diagnostics', color: '#8be08b',
-      sub: 'Less logging and vendor diagnostics' },
-    { id: 'xpower', title: 'Extra power saving', color: '#8be08b',
-      sub: 'Kernel power-saving switches and less background memory work' },
-    { id: 'xstore', title: 'Storage', color: 'var(--cool)',
-      sub: 'App-cache cleaning, F2FS garbage collection and weekly app optimization' }
+      sub: 'Less logging and vendor diagnostics' }
   ];
 
   /*
@@ -1174,8 +1212,8 @@ html[data-style="mono"],html[data-style="mono"] body{
       fields: [{ k: 'gpu_cap_lock', label: 'Lock the cap so the ROM cannot raise it', def: '1', bool: true, inline: true }] },
     { k: 'bus_cap', s: 'heat', src: 'kernel', risk: 'moderate', type: 'level', def: '0', only: 'QUALCOMM',
       t: 'Memory bus frequency cap',
-      d: 'The memory bus (RAM and system cache) cannot run at its highest speed, so the chip makes less heat under heavy load.',
-      x: 'The bus between the CPU, the system cache (LLCC) and RAM (DDR) speeds up with load, and at the top it adds heat too. This holds its highest step lower, from your own frequency table. At idle nothing changes, because the bus is low then anyway. Heavy games can lose a few FPS or stutter a little; normal use does not feel it. GPU, L3 cache and storage are not touched. Some kernels refuse that; then only the requests from the CPUs are capped, so the effect is smaller. Set once at boot; turning it off brings the stock range back after a reboot. Turn on Lock so the ROM cannot raise it again.',
+      d: 'The memory bus (RAM and system cache) is held below its top speed, so the chip runs cooler under load.',
+      x: 'Idle is not affected. Heavy games can lose a few FPS. Some kernels only allow capping the CPU side. Turning it off brings the stock range back after a reboot; Lock stops the ROM raising it.',
       o: [['0', 'Off'], ['90', 'Light 90%'], ['75', 'Balanced 75%'], ['60', 'Strong 60%']],
       fields: [{ k: 'bus_cap_lock', label: 'Lock the cap so the ROM cannot raise it', def: '1', bool: true, inline: true }] },
     { k: 'gpu_idle', s: 'heat', src: 'kernel', risk: 'safe', type: 'toggle', def: '1',
@@ -1183,7 +1221,8 @@ html[data-style="mono"],html[data-style="mono"] body{
       d: 'The GPU sleeps between frames with lower clocks and a shorter timer.',
       x: 'On Adreno, forced clocks are off, the bus is split and the idle timer is shorter. On Mali, the power policy is coarse_demand.',
       fields: [{ k: 'gpu_idle_timer', label: 'GPU idle timer', def: '20', min: 20, max: 200, unit: 'ms', zero: true },
-               { k: 'gpu_throttle', label: 'GPU thermal throttling (Adreno)', def: '1', sel: [['1', 'On (recommended, cooler)'], ['0', 'Off (full GPU speed, more heat)']] }] },
+               { k: 'gpu_throttle', label: 'GPU thermal throttling (Adreno)', def: '1', sel: [['1', 'On (recommended, cooler)'], ['0', 'Off (full GPU speed, more heat)']] },
+               { k: 'gpu_idle_low', label: 'Start at the lowest GPU level after idle (turn off for games: faster ramp-up)', def: '1', bool: true }] },
     { k: 'walt_tune', s: 'heat', src: 'kernel', risk: 'safe', type: 'toggle', def: '1',
       t: 'Less aggressive CPU governor',
       d: 'The CPU governor uses weaker predictive boosts and slower ramp-up.',
@@ -1199,7 +1238,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'bg_cpuset', s: 'heat', src: 'kernel', risk: 'safe', type: 'toggle', def: '1',
       t: 'Background apps on little cores',
       d: 'Background apps run only on little cores, never on big cores.',
-      x: 'Log daemons and light HALs can move to little cores. Sensors, vibration, Wi-Fi, GPS, Bluetooth and screen are never moved. Android\'s own background work (sync, backup, media scan, updates) gets its own CPU limit, and the scheduler may put it on cores that are already awake instead of waking idle ones. That work takes a little longer, at lower clocks.',
+      x: 'Sensors, Wi-Fi, GPS, Bluetooth and the screen are never moved. Android\'s own background work (sync, backup, updates) gets its own CPU limit and runs a little slower.',
       fields: [{ k: 'bg_uclamp', label: 'Background CPU limit (uclamp.max)', def: '25', min: 10, max: 99, unit: '%', zero: true },
                { k: 'bg_daemons', label: 'Also move logging / diagnostic daemons and light HALs to the background group', def: '1', bool: true },
                { k: 'bg_sys_uclamp', label: 'System background CPU limit (uclamp.max)', def: '50', min: 10, max: 99, unit: '%', zero: true },
@@ -1208,28 +1247,31 @@ html[data-style="mono"],html[data-style="mono"] body{
       t: 'Disable UI blur',
       d: 'Blur is off in the UI, Xiaomi Control Center, recents and folders.',
       x: 'Blur costs GPU time whenever it is drawn, so turning it off can smooth the UI.' },
-    { k: 'heat_guard', s: 'heat', src: 'kernel', risk: 'exp', type: 'toggle', def: '0',
+    { k: 'heat_guard', s: 'heat', src: 'kernel', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Heat guard',
       d: 'When the battery gets hot, the refresh rate and the CPU limit drop, then come back once it cools down.',
-      x: 'Checks the battery temperature every 30 s while the phone is awake. At the limit you pick, the big cores are held lower and the screen runs at a lower refresh rate, so the phone heats up less while gaming, charging or using the camera. Everything goes back 3 °C below the limit. Values changed in the meantime by the ROM or another feature are left alone. Some games may run with fewer FPS while it is hot.',
+      x: 'Checked every 30 s while the phone is awake. At the limit the big cores and the refresh rate drop, and they come back 3 °C cooler. Games may lose some FPS while hot. The options below also hold busy background apps, put off app optimizing on the charger and turn on Battery Saver in a pocket.',
       fields: [{ k: 'heat_guard_temp', label: 'Battery temperature limit', def: '42', min: 38, max: 50, unit: '°C' },
                { k: 'heat_guard_cpu', label: 'Big-core limit while hot', def: '70', min: 40, max: 95, unit: '%' },
-               { k: 'heat_guard_rr', label: 'Refresh rate while hot', def: '60', sel: [['0', 'Don’t change'], ['60', '60 Hz'], ['90', '90 Hz']] }] },
+               { k: 'heat_guard_rr', label: 'Refresh rate while hot', def: '60', sel: [['0', 'Don’t change'], ['60', '60 Hz'], ['90', '90 Hz']] },
+               { k: 'heat_guard_bg', label: 'Hold the 3 busiest background apps until it cools', def: '0', bool: true },
+               { k: 'heat_guard_dex', label: 'Stop Android’s app optimizing when hot on the charger', def: '1', bool: true },
+               { k: 'heat_guard_saver', label: 'Battery Saver when hot with the screen off (on battery)', def: '0', bool: true }] },
     { k: 'temp_warn', s: 'heat', src: 'kernel', risk: 'safe', type: 'toggle', def: '0',
       t: 'Battery temperature warning',
       d: 'A notification tells you when the battery gets too hot, so you can stop gaming or charging for a while.',
-      x: 'The battery temperature is read every minute while the phone is awake (every 20 s on the charger). You get one notification when it reaches the limit, and the next one only after it was 3 °C cooler. The notification can also say what makes it hot: the busiest app (measured for 2 seconds when the warning goes out), the GPU load, the charging power and how fast it went up. It only warns, nothing is slowed down; Heat guard does that. Uses the battery keeper.',
+      x: 'One notification at the limit, the next only after it was 3 °C cooler. It can name the busiest app, the GPU load and the charging power. It only warns; Heat guard is what slows things down.',
       fields: [{ k: 'temp_warn_temp', label: 'Warn at', def: '45', min: 40, max: 52, unit: '°C' },
                { k: 'temp_warn_cause', label: 'Name the busiest app, GPU load and charging power', def: '1', bool: true },
                { k: 'temp_warn_rise', label: 'Warn earlier when it heats up fast (3 °C in 5 min, from 4 °C below the limit)', def: '0', bool: true }] },
     { k: 'game_mode', s: 'heat', src: 'rom', risk: 'safe', type: 'toggle', def: '0',
       t: 'Game battery mode',
       d: 'Games run at a lower FPS and render resolution, so they heat up less and use less battery.',
-      x: 'This uses Android\'s own Game Mode (Android 13 or newer): the games get battery mode with an FPS cap and a lower render resolution. Only the picture inside the game is rendered smaller, the screen resolution stays the same. From Android 14, leave the list empty to use every installed app that Android counts as a game, or choose the games yourself. Android 13 cannot tell which apps are games, so choose them there (also for bypass while gaming); it only takes 30, 45, 60, 90 or 120 FPS. Android keeps the mode after a reboot, so turning this off puts the old mode back at the next boot. Some games ignore it, and the game booster of your ROM can set its own FPS.',
+      x: 'Uses Android\'s Game Mode (Android 13+): an FPS cap and a smaller render resolution inside the game; the screen stays the same. Android 14+ finds the games itself when the list is empty. Some games and ROM boosters ignore it.',
       fields: [{ k: 'game_mode_fps', label: 'FPS cap', def: '60', sel: [['30', '30 FPS'], ['45', '45 FPS'], ['60', '60 FPS (default)'], ['90', '90 FPS'], ['120', '120 FPS'], ['0', 'Don’t change']] },
                { k: 'game_mode_scale', label: 'Render resolution', def: '80', sel: [['100', 'Full (100%)'], ['90', '90%'], ['80', '80%'], ['70', '70%'], ['60', '60%'], ['50', '50%']] }],
       text: { k: 'game_mode_pkgs', label: 'Games (comma separated, empty = every installed game)', filter: /[^A-Za-z0-9._,]/g, apps: true } },
-    { k: 'charge_cool', s: 'heat', src: 'kernel', risk: 'exp', type: 'value', def: '0', unit: 'mA', min: 500, max: 12000,
+    { k: 'charge_cool', s: 'heat', src: 'kernel', risk: 'moderate', type: 'value', def: '0', unit: 'mA', min: 500, max: 12000,
       t: 'Cooler charging (current limit)',
       d: 'Charging current is limited by charger temperature or a chosen mA value.',
       x: 'Pick a level or type a mA value. Run Calibrate once, because every phone is different.',
@@ -1237,8 +1279,8 @@ html[data-style="mono"],html[data-style="mono"] body{
       o: [['0', 'Off'], ['5000', '5000 mA'], ['3000', '3000 mA'], ['2000', '2000 mA'], ['1500', '1500 mA']] },
     { k: 'chg_pause', s: 'heat', src: 'kernel', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Pause charging / bypass charging',
-      d: 'Charging pauses while the battery is hot, at the level you pick or while you play, and the charger powers the phone instead.',
-      x: 'Works on Qualcomm and MediaTek kernels. Bypass: a charging switch of the kernel is turned off, or the charge current is held at 0 on kernels without one, so the charger keeps powering the phone and the battery is left alone. That keeps it cooler while gaming on the charger. Cut: the charger input is switched off, so the battery is used for a while even though the cable is in (never used while gaming). Auto tries the switch first, then the current limit, then cut. The one that works is found the first time charging is paused and remembered. Bypass while gaming uses the games of Game battery mode (its list, or every installed game when the list is empty). Charging comes back 3 °C cooler (at least 2 minutes later), 3% lower or when the game is closed, and always when you unplug, under 15%, during battery calibration or the charger calibration of Cooler charging, and when this is turned off. Uses the battery keeper: every 20 s on the charger (5 s while a current limit holds the bypass, the ROM may raise it again), every minute otherwise, never waking the phone.',
+      d: 'Charging pauses when the battery is hot, at your level or while you play; the charger powers the phone.',
+      x: 'Bypass keeps the charger powering the phone and leaves the battery alone; Cut switches the charger input off (never while gaming). Auto finds the switch that works on your kernel. Charging resumes 3 °C cooler, 3% lower, when the game closes, when unplugged or under 15%.',
       fields: [{ k: 'chg_pause_temp', label: 'Pause at battery temperature', def: '40', min: 36, max: 48, unit: '°C', zero: true },
                { k: 'chg_pause_level', label: 'Hold the battery at', def: '0', min: 50, max: 95, unit: '%', zero: true },
                { k: 'chg_pause_game', label: 'Bypass while a game is open', def: '0', bool: true },
@@ -1260,35 +1302,45 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'soff_radio', s: 'kdrain', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Location and Bluetooth off during long screen-off',
       d: 'Location turns off after a long screen-off, Bluetooth can too, and both return.',
-      x: 'Fewer GPS and Bluetooth wake-ups. While they are off, location alarms, Find My Device and navigation get no position. Bluetooth stays on while audio plays or an audio device is connected; a smartwatch or fitness band loses its connection while Bluetooth is off.',
+      x: 'Fewer GPS and Bluetooth wake-ups. While off, Find My Device and navigation get no position, and a watch or band disconnects. Bluetooth stays on while audio plays.',
       fields: [{ k: 'soff_radio_min', label: 'Wait after the screen goes off', def: '5', min: 5, max: 120, unit: 'min' },
                { k: 'soff_radio_bt', label: 'Also turn Bluetooth off', def: '0', bool: true }] },
     { k: 'soff_data', s: 'kdrain', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Mobile data and NFC off during screen-off',
       d: 'A while after the screen goes off, mobile data and NFC turn off. They come back when you turn the screen on.',
-      x: 'Worth it if you spend most of the day on mobile data. While data is off, WhatsApp, Telegram and email only fetch new messages when you wake the phone. Regular calls and SMS still come through. It holds off during a call, while music or a video is playing, and while the hotspot is on. Wi-Fi is left alone, and nothing happens in airplane mode.',
+      x: 'Worth it on mobile data all day. Chats and email arrive when you wake the phone; calls and SMS still work. Never during a call, music, video or hotspot.',
       fields: [{ k: 'soff_data_min', label: 'Wait after the screen goes off', def: '5', min: 5, max: 120, unit: 'min' },
                { k: 'soff_data_mobile', label: 'Turn mobile data off', def: '1', bool: true },
                { k: 'soff_data_nfc', label: 'Turn NFC off', def: '1', bool: true }] },
     { k: 'nr_off', s: 'kdrain', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
       t: '5G off during screen-off and heat',
-      d: 'The phone uses 4G instead of 5G while the screen is off or while it is too hot, and goes back to 5G afterwards.',
-      x: '5G uses more power and heats the modem, mostly with a weak signal. While it is off, mobile data, calls and SMS keep working over 4G. Switching takes a few seconds without data, so it never happens during a call or while the hotspot or USB tethering is on (it waits). It changes the same network type as Settings > SIM; if you pick another one yourself meanwhile, yours is kept. Android 12 or newer.',
+      d: '4G instead of 5G while the screen is off or the phone is too hot, then back to 5G.',
+      x: '5G uses more power and heats the modem on a weak signal. Calls, SMS and data keep working on 4G. Never during a call or tethering; a network type you set yourself is kept. Android 12+.',
       fields: [{ k: 'nr_off_soff', label: 'Turn 5G off during screen-off', def: '1', bool: true },
                { k: 'nr_off_min', label: 'Wait after the screen goes off', def: '5', min: 1, max: 60, unit: 'min' },
                { k: 'nr_off_heat', label: 'Turn 5G off while Heat guard cools the phone (needs Heat guard)', def: '0', bool: true }] },
     { k: 'drain_alert', s: 'kdrain', src: 'rom', risk: 'safe', type: 'toggle', def: '0',
       t: 'Screen-off drain check',
       d: 'After the phone was locked for a while, shows how much battery it lost and which app kept it awake.',
-      x: 'Each time the screen was off for 30 minutes or more without the charger, the drain goes to Recent activity. You get a notification only when it was high: off for at least an hour, 2% or more lost and at or above the rate you pick. When the drain was 1%/h or more, the app that kept the phone awake is named as well. It comes from Android battery stats, read when the screen goes off and again when it comes back on, about a second each time. Only user apps are named, because Android itself cannot be restricted, and a period with the charger plugged in part of the time is left out. Tap the line in Recent activity to block that app in the background.',
+      x: 'Screen-off periods of 30 min or more go to Recent activity, with the app that kept the phone awake when the drain was 1%/h or more. A notification comes only when the drain was high. Tap the line to block that app.',
       fields: [{ k: 'drain_alert_notify', label: 'Notify me when the drain is high', def: '1', bool: true },
                { k: 'drain_alert_rate', label: 'High drain starts at', def: '1.5', sel: [['1', '1%/h'], ['1.5', '1.5%/h'], ['2', '2%/h'], ['3', '3%/h']] },
                { k: 'drain_cause', label: 'Name the app that kept the phone awake', def: '1', bool: true },
                { k: 'drain_cause_min', label: 'Name it after', def: '10', sel: [['5', '5 min of wake locks'], ['10', '10 min of wake locks'], ['20', '20 min of wake locks'], ['30', '30 min of wake locks']] }] },
+    { k: 'wl_hunt', s: 'kdrain', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
+      t: 'Wake lock hunter',
+      d: 'An app that keeps the phone awake for long with the screen off loses its wake lock until screen-on.',
+      x: 'Checked at most every 10 min, off the charger. Never music, apps with a running notification (navigation, workouts), calls, or protected, default and essential apps. Everything is allowed again at screen-on.',
+      fields: [{ k: 'wl_hunt_min', label: 'Held with the screen off for', def: '10', sel: [['5', '5 min'], ['10', '10 min'], ['20', '20 min'], ['30', '30 min']] }] },
+    { k: 'alarm_hunt', s: 'kdrain', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
+      t: 'Alarm hunter',
+      d: 'Apps that wake the phone with alarms many times an hour are slowed down until you open them.',
+      x: 'Counted at most every 6 h at screen-off. A user app over your rate goes to the rare bucket until you open it. Clock, calendar, reminder and protected apps are never touched.',
+      fields: [{ k: 'alarm_hunt_rate', label: 'Slow down at', def: '30', sel: [['20', '20 wake-ups an hour'], ['30', '30 wake-ups an hour'], ['60', '60 wake-ups an hour'], ['120', '120 wake-ups an hour']] }] },
     { k: 'bat_hist', s: 'kdrain', src: 'rom', risk: 'safe', type: 'toggle', def: '0',
       t: 'Battery history',
       d: 'Battery level, temperature and screen state are saved for 48 hours, for the chart on Home.',
-      x: 'Every 5 minutes while the phone is awake, and whenever the charger is plugged in or out, one short line is saved: level, temperature, charger and screen. Home > Battery history draws it and works out the drain with the screen on and off. Nothing is sent anywhere; Export copies it to Download. Uses the battery keeper.' },
+      x: 'One short line every 5 min (and at plug in / out): level, temperature, charger, screen. Home > Battery history draws it with heat hours and measured capacity. Nothing leaves the phone.' },
     { k: 'cpu_idle', s: 'kdrain', src: 'kernel', risk: 'safe', type: 'toggle', def: '1',
       t: 'Allow deep CPU sleep',
       d: 'The lowest CPU sleep states are allowed and never switched off.', x: 'Some ROMs and tuning apps switch off the deepest idle states. With them back on, an idle CPU draws far less power, and speed is not affected.' },
@@ -1309,7 +1361,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'debug_off', s: 'kdrain', src: 'kernel', risk: 'safe', type: 'toggle', def: '1',
       t: 'Turn off kernel debug',
       d: 'Kernel logs, ftrace, watchdogs and driver messages are quiet.',
-      x: 'Kernel console logs, ftrace, schedstats, the NMI watchdog, ramdumps and driver debug masks are off until the next reboot.' },
+      x: 'Kernel console logs, ftrace (its buffer goes back to RAM), schedstats, BPF statistics, the NMI watchdog, ramdumps and driver debug masks are off until the next reboot.' },
     { k: 'debug_props', s: 'kdrain', src: 'rom', risk: 'safe', type: 'toggle', def: '1',
       t: 'Disable debug and trace props',
       d: 'Developer debug and trace switches are cleared, with nothing saved.',
@@ -1334,14 +1386,19 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'bg_block', s: 'protect', src: 'rom', risk: 'moderate', type: 'toggle', def: '1',
       t: 'Block background apps',
       d: 'Chosen apps cannot run at boot or while idle.',
-      x: 'Blocked apps work normally while open, but their notifications may not arrive. Core apps are always skipped.',
+      x: 'Blocked apps work normally while open, but their notifications may not arrive. Core apps are always skipped. Exact alarms (Android 12+) can be taken away too; clock, calendar and reminder apps keep theirs.',
+      fields: [{ k: 'bg_block_exact', label: 'Also block their exact alarms', def: '0', bool: true }],
       text: { k: 'bg_block_pkgs', label: 'Blocked packages (comma separated)', filter: /[^A-Za-z0-9._,]/g, apps: true, sys: true } },
     { k: 'hibernate', s: 'protect', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Hibernate background apps',
-      d: 'A few minutes after the screen goes off, apps still running in the background are put to sleep until you open them.',
-      x: 'Stopped apps stay asleep until you open them again: no notifications, reminders or background syncs from them until then. This covers the apps you installed and the preinstalled ones you open from the home screen, such as Chrome, YouTube or Gallery. Put chat and other apps you need to hear from in Protected apps, they are never stopped. Also left alone: Android itself, Settings, Play Store, camera, clock, calendar, contacts, your launcher, keyboard, phone and SMS apps, accessibility and notification access apps, VPN, live wallpaper, apps with an alarm set, the app you had open, and anything playing music, video or navigation. Nothing happens while charging. Close background processes only is gentler: notifications still arrive, but it saves much less.',
+      d: 'Apps still running a few minutes after screen-off are put to sleep until you open them.',
+      x: 'Asleep apps send no notifications until opened, so put chat apps in Protected apps. Android, launcher, keyboard, phone, SMS, clock, VPN, music and the app you had open are never stopped. Close background processes only is gentler but saves less.',
       fields: [{ k: 'hibernate_min', label: 'Wait after the screen goes off', def: '5', min: 2, max: 60, unit: 'min' },
                { k: 'hibernate_mode', label: 'How', def: 'stop', sel: [['stop', 'Stop the app'], ['kill', 'Close background processes only']] }] },
+    { k: 'app_hib', s: 'protect', src: 'rom', risk: 'safe', type: 'toggle', def: '0',
+      t: 'Hibernate never-used apps',
+      d: 'Apps you installed but never use are put in Android’s own hibernation until you open them.',
+      x: 'Android 12+. Only user apps Android marks as never used and not running: no jobs, alarms or push until opened. Checked at each boot; off wakes them all.' },
     { k: 'app_disable', s: 'protect', src: 'rom', risk: 'exp', type: 'toggle', def: '0',
       t: 'Disable apps',
       d: 'Chosen apps are disabled, including system apps, until you turn this off.',
@@ -1382,6 +1439,27 @@ html[data-style="mono"],html[data-style="mono"] body{
       t: 'Enforce App Standby',
       d: 'Adaptive battery, auto restriction and idle buckets are kept switched on.',
       x: 'Some ROMs ship adaptive battery, auto restriction and idle buckets off; this turns them back on so background drain stays controlled.' },
+    { k: 'drain_monitor', s: 'rdrain', src: 'rom', risk: 'safe', type: 'toggle', def: '0',
+      t: 'Background drain monitor',
+      d: 'Android watches how much each app drains in the background and restricts the worst ones by itself.',
+      x: 'Android 13 or newer has this built in, but many ROMs keep it off. Apps that use a lot of battery in the background go to the restricted bucket; using them normally lifts it.' },
+    { k: 'alarm_quota', s: 'rdrain', src: 'rom', risk: 'moderate', type: 'level', def: '0',
+      t: 'Fewer alarms in Doze',
+      d: 'Each app may wake the phone from Doze with alarms fewer times an hour.',
+      x: 'Android 12 allows 72 of these alarms per app and hour. Fewer means longer sleep. Clock alarms and calendar reminders are a different kind and keep ringing on time; mail or feeds may refresh a little later in Doze.',
+      o: [['0', 'Off (Android: 72 an hour)'], ['36', '36 an hour'], ['24', '24 an hour'], ['12', '12 an hour']] },
+    { k: 'dozewl_clean', s: 'rdrain', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
+      t: 'Clean the not-optimized list',
+      d: 'Apps that put themselves on the battery "not optimized" list go back to optimized.',
+      x: 'At each boot, apps that left battery optimization go back to optimized, except protected, default and essential apps. Add an app to Keep important apps alive to keep it off. Off puts them all back.' },
+    { k: 'fastpair_off', s: 'rdrain', src: 'rom', risk: 'safe', type: 'toggle', def: '0',
+      t: 'Fast Pair scanning off',
+      d: 'Play services stop scanning for nearby earbuds and watches for the pairing pop-up.',
+      x: 'Pairing from Bluetooth settings still works, and connected devices are not affected. Only the automatic pop-up is gone.' },
+    { k: 'ble_soff', s: 'rdrain', src: 'rom', risk: 'safe', type: 'toggle', def: '0',
+      t: 'Slower Bluetooth scans with the screen off',
+      d: 'Apps that scan for Bluetooth devices with the screen off do it half as often.',
+      x: 'Android 13 or newer. The scan window stays the same, the pause between scans doubles, so trackers and watch apps still find their devices, a bit later. Takes effect the next time Bluetooth starts.' },
     { k: 'stats_reduce', s: 'rdrain', src: 'rom', risk: 'safe', type: 'toggle', def: '1',
       t: 'Reduce system stats collection',
       d: 'Fewer battery, binder and jank counters are collected to cut background work.',
@@ -1413,6 +1491,21 @@ html[data-style="mono"],html[data-style="mono"] body{
       t: 'Auto Battery Saver level',
       d: 'Power saving starts at this percentage, if the ROM honors the trigger.', x: 'Battery Saver turns on by itself at the chosen level and limits background work and visual effects. Some HyperOS builds use their own trigger and ignore this value.',
       o: [['0', 'Don’t change'], ['15', '15%'], ['20', '20%'], ['30', '30%']] },
+    { k: 'low_bat', s: 'saver', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
+      t: 'Low-battery mode',
+      d: 'When the battery runs low, saving gets stronger in steps until you reach a charger.',
+      x: 'Stage 1 at your level: Battery Saver. 15%: Data Saver (messages still arrive). 10%: idle apps to rare. 5%: background closed once. Each stage ends 3% higher or on the charger, and everything goes back.',
+      fields: [{ k: 'low_bat_level', label: 'Stage 1 starts at', def: '20', sel: [['20', '20%'], ['25', '25%'], ['30', '30%']] },
+               { k: 'low_bat_s1', label: 'Stage 1: Battery Saver', def: '1', bool: true },
+               { k: 'low_bat_s2', label: 'Stage 2 (15%): Data Saver', def: '1', bool: true },
+               { k: 'low_bat_s3', label: 'Stage 3 (10%): idle apps to rare', def: '1', bool: true },
+               { k: 'low_bat_s4', label: 'Stage 4 (5%): close background processes', def: '1', bool: true }] },
+    { k: 'night_saver', s: 'saver', src: 'rom', risk: 'safe', type: 'toggle', def: '0',
+      t: 'Night Battery Saver',
+      d: 'Battery Saver turns on by itself at night and off in the morning.',
+      x: 'Only on battery: on the charger Android turns it off anyway. If you turn it off yourself at night, it stays off until the next night. Alarms and calls work normally. Uses the battery keeper.',
+      fields: [{ k: 'night_saver_from', label: 'From', def: '23', sel: [['21', '21:00'], ['22', '22:00'], ['23', '23:00'], ['0', '00:00'], ['1', '01:00']] },
+               { k: 'night_saver_to', label: 'Until', def: '7', sel: [['5', '05:00'], ['6', '06:00'], ['7', '07:00'], ['8', '08:00'], ['9', '09:00']] }] },
     { k: 'saver_dim', s: 'saver', src: 'rom', risk: 'safe', type: 'level', def: '0',
       t: 'Dim screen on Battery Saver',
       d: 'Screen brightness is lowered while power saving is on, helping AMOLED most.',
@@ -1430,14 +1523,14 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'rr_adapt', s: 'saver', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Adaptive refresh rate',
       d: 'The screen refresh rate drops when you stop touching the screen.',
-      x: 'The active rate is the highest mode the panel supports; the idle rate is the lowest. Both can be overridden. Pressing a button raises the refresh rate again. The low rate returns a set time after the last touch (1–5 s, 2 s by default), so status bar and notification changes stay at the low rate. It saves battery and replaces Peak refresh rate while on.',
+      x: 'Highest panel rate while you touch, lowest when you stop (after 1–5 s, 2 s by default). Both can be set. Replaces Peak refresh rate while on.',
       fields: [{ k: 'rr_active', label: 'Active refresh rate', def: '0', sel: [['0', 'Auto (panel max)'], ['90', 'Medium (90 Hz)'], ['120', 'High (120 Hz)'], ['144', 'Very high (144 Hz)']] },
                { k: 'rr_idle', label: 'Idle refresh rate', def: '0', sel: [['0', 'Auto (panel min)'], ['30', 'Lowest (30 Hz)'], ['48', 'Very low (48 Hz)'], ['60', 'Low (60 Hz)'], ['90', 'Medium (90 Hz)']] },
                { k: 'rr_hold', label: 'Back to idle rate after the last touch', def: '2', min: 1, max: 5, unit: 's' }] },
     { k: 'rr_app', s: 'saver', src: 'rom', risk: 'safe', type: 'toggle', def: '0',
       t: 'Lower refresh rate for chosen apps',
       d: 'Apps you pick, like video, reading or map apps, run at a lower refresh rate while they are on screen.',
-      x: 'Video plays at 24–60 fps anyway, and reading or navigation rarely needs 120 Hz, so the screen can save power there. The app in front is checked at each touch (and a moment after it), so it costs no battery while you just watch. Works with Adaptive refresh rate, or on its own: then the rate you had comes back when you leave the app. Heat guard can still go lower.',
+      x: 'Video, reading and maps rarely need 120 Hz. Checked at each touch, so it costs nothing while you watch. Works with or without Adaptive refresh rate.',
       fields: [{ k: 'rr_app_hz', label: 'Refresh rate in these apps', def: '60', sel: [['30', '30 Hz'], ['48', '48 Hz'], ['60', '60 Hz (default)'], ['90', '90 Hz']] }],
       text: { k: 'rr_app_pkgs', label: 'Apps (comma separated)', filter: /[^A-Za-z0-9._,]/g, apps: true } },
     { k: 'anim_scale', s: 'saver', src: 'rom', risk: 'safe', type: 'value', def: '0', unit: '%', min: 10, max: 100,
@@ -1449,7 +1542,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'screen_res', s: 'saver', src: 'rom', risk: 'moderate', type: 'level', def: '0',
       t: 'Lower screen resolution',
       d: 'The whole screen is drawn with fewer pixels, so the GPU works less. Everything keeps its size.',
-      x: 'Sets a lower resolution and density for the whole system (wm size and wm density), so icons and text stay the same size. Scrolling, video and games cost a little less GPU power. Text looks a little less sharp, screenshots get the lower resolution, and a few apps or launchers can place things a little differently. If your ROM has its own resolution setting, use only one of them. Game battery mode only lowers the picture inside games; this lowers everything, so with both on a game is rendered smaller twice (90% here and 80% there is about 72%). The resolution and density you had come back when you turn this off, on Revert and on uninstall.',
+      x: 'Lower wm size and density for the whole system, so sizes stay the same; text looks a little softer. With Game battery mode a game is scaled twice. Your resolution comes back when off, on Revert and on uninstall.',
       o: [['0', 'Off'], ['90', '90%'], ['80', '80%'], ['75', '75%']] },
     { k: 'apply_delay', s: 'adv', src: 'kernel', risk: 'safe', type: 'value', def: '30', unit: 's', min: 10, max: 120, noOff: true,
       t: 'Apply delay after boot',
@@ -1472,7 +1565,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'x_net', s: 'xk', src: 'kernel', risk: 'safe', type: 'toggle', def: '1',
       t: 'Faster network connections',
       d: 'Connections get back to full speed after a pause and reach known servers sooner, so transfers end earlier.',
-      x: 'This is tuned for speed, not battery. It saves no battery, and it can use more: data goes out at full speed right away instead of easing in, so the Wi-Fi or mobile radio works harder for a moment, most of all on a weak mobile signal. Turn it off if battery matters more to you than speed. The Faster TCP option picks the best congestion control the kernel has (BBR when present). Also raises the file-watch limits apps can use, so they do not run out of them.',
+      x: 'Tuned for speed, not battery: data goes out at full speed at once, so the radio can work harder for a moment. Faster TCP picks BBR when the kernel has it. Also MTU probing and higher file-watch limits.',
       fields: [{ k: 'x_net_tcp', label: 'Faster TCP: BBR when present, SACK, ECN on request, low latency', def: '1', bool: true }] },
     { k: 'x_io', s: 'xk', src: 'kernel', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Extra block I/O tuning',
@@ -1490,7 +1583,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'x_kcommon', s: 'xk', src: 'kernel', risk: 'safe', type: 'toggle', def: '1',
       t: 'Common kernel tuning',
       d: 'The kernel keeps fewer statistics and does less memory housekeeping in the background.',
-      x: 'Scheduler and I/O accounting is turned off, swap is read without read-ahead, memory is no longer compacted ahead of time and vmstat runs every 15 s instead of every second. Each saves only a little CPU time. The TCP tuning that used to be here is now an option of Faster network connections.' },
+      x: 'Scheduler and I/O accounting off, no swap read-ahead, no compaction ahead of time and vmstat every 15 s. Each saves a little CPU time.' },
 
     // more: RAM management
     { k: 'x_ram_opt', s: 'xram', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
@@ -1506,7 +1599,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'x_compact', s: 'xram', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Compact background apps',
       d: 'Idle app memory is shrunk when free RAM runs low after screen-off.',
-      x: 'About 90 s after the screen goes off, when free RAM is under 30%, Android compacts the memory of background apps (they are not closed). Frees RAM but uses some CPU, apps can open a little slower afterwards, and it does not save battery. Unsupported on ROMs without the compact command.' },
+      x: 'About 90 s after screen-off, when free RAM is under 30%, background app memory is compacted (apps stay open). Frees RAM, does not save battery.' },
     { k: 'x_zram', s: 'xram', src: 'kernel', risk: 'moderate', type: 'toggle', def: '0',
       t: 'ZRAM size and compression',
       d: 'The swap area is rebuilt with your chosen size and compression algorithm.',
@@ -1547,7 +1640,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'x_cache_keep', s: 'xstore', src: 'rom', risk: 'safe', type: 'toggle', def: '1',
       t: 'Keep cache of chosen apps',
       d: 'Apps on this list keep their cache through automatic and manual cleanups.',
-      x: 'Apps in this list keep their cache: the auto clean and Clean now skip them. Good for games that keep shaders in the cache (a cleaned cache means a slow first launch and stutter). With a list, the cache folders of other apps are emptied directly instead of with pm trim-caches.',
+      x: 'Auto clean and Clean now skip these apps. Good for games that keep shaders in their cache (no slow first launch).',
       text: { k: 'x_cache_keep_pkgs', label: 'Packages that keep their cache (comma separated)', filter: /[^A-Za-z0-9._,]/g, apps: true } },
     { k: 'x_cache_notify', s: 'xstore', src: 'rom', risk: 'safe', type: 'toggle', def: '1',
       t: 'Cache clean notification',
@@ -1556,7 +1649,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'f2fs_gc', s: 'xstore', src: 'kernel', risk: 'moderate', type: 'toggle', def: '0',
       t: 'F2FS garbage collection',
       d: 'Free space is reclaimed after screen-off when the filesystem fills with stale blocks.',
-      x: 'This frees storage space that only garbage collection can give back (the kernel "unusable" value). When it passes your limit, it runs for up to 7 minutes after the screen has been off for 10 minutes, at most once a week. No charger needed, but without one the battery must be at least 30%. Stops when the screen turns on, the battery drops under 20% or reaches the stop temperature. Uses extra flash writes and some heat. Needs /data on F2FS, otherwise skipped.',
+      x: 'Frees space only garbage collection can give back. Runs up to 7 min after 10 min of screen-off, at most weekly, with 30% battery or the charger. Stops at screen-on, low battery or heat. Needs F2FS.',
       fields: [{ k: 'f2fs_gc_gb', label: 'Start when reclaimable space is at least', def: '4', min: 1, max: 15, unit: 'GB' },
                { k: 'f2fs_gc_trim', label: 'Also run fstrim after it (weekly)', def: '1', bool: true },
                { k: 'f2fs_gc_temp', label: 'Stop when the battery reaches', def: '45', min: 41, max: 50, unit: '\u00b0C' },
@@ -1564,7 +1657,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'x_dexopt_auto', s: 'xstore', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Auto optimize apps (dex2oat)',
       d: 'Apps are compiled weekly in the background, one at a time, without force.',
-      x: 'This compiles apps in the background once a week, after the screen has been off 10 minutes. One app at a time, never forced, so apps already compiled are skipped. Starts under 40°C and on the charger or at 40% battery or more. Stops at 45°C, under 15% battery or when the screen turns on. Uses some battery and heat while it runs.',
+      x: 'Weekly, after 10 min of screen-off, one app at a time, already compiled apps skipped. Only under 40 °C with the charger or 40% battery; stops at 45 °C, 15% or screen-on.',
       fields: [{ k: 'x_dexopt_mode', label: 'Compile mode', def: '1', sel: [['1', 'Speed-profile (recommended, light)'], ['2', 'Speed (more storage and time)'], ['3', 'Everything (heaviest, most storage)']] },
                { k: 'x_dexopt_notify', label: 'Notification with the result', def: '1', bool: true }] },
     { k: 'x_kpower', s: 'xpower', src: 'kernel', risk: 'safe', type: 'toggle', def: '1',
@@ -1573,7 +1666,7 @@ html[data-style="mono"],html[data-style="mono"] body{
       x: 'Kernel work runs on an awake core instead of waking an idle one.' },
     { k: 'x_vm_lite', s: 'xpower', src: 'kernel', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Less background memory work',
-      d: 'Swap read-ahead and compaction are skipped, so the processor wakes less.', x: 'Memory is tidied up less often in the background. Now and then a large app can need a moment longer to start when memory is fragmented.' },
+      d: 'Swap read-ahead, compaction and huge-page merging are skipped, so the processor wakes less.', x: 'Memory is tidied up less often in the background. Now and then a large app can need a moment longer to start when memory is fragmented.' },
     { k: 'x_eas', s: 'xpower', src: 'kernel', risk: 'safe', type: 'toggle', def: '1',
       t: 'Keep Energy Aware Scheduler on',
       d: 'EAS stays on so light tasks remain on little cores.',
@@ -1582,7 +1675,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { k: 'x_job_limit', s: 'xpower', src: 'rom', risk: 'safe', type: 'level', def: '0',
       t: 'Fewer background jobs',
       d: 'Sync and updates are batched so they wake the phone less often.',
-      x: 'This makes Android wait and batch background jobs (sync, uploads, updates), up to 1-2 hours, so they run together: fewer wake-ups, less CPU and heat. Background sync can arrive later; chat and push notifications are normally not affected. Unsupported on ROMs without these settings; when only some of them are accepted the result is Partial. Original values come back when off.',
+      x: 'Background jobs (sync, uploads, updates) wait up to 1–2 h and run together: fewer wake-ups and less heat. Push and chat are normally not affected. Original values come back when off.',
       o: [['0', 'Off'], ['1', 'Balanced (waits up to 1 h)'], ['2', 'Strong (waits up to 2 h)']] },
     { k: 'x_rpm', s: 'xpower', src: 'kernel', risk: 'moderate', type: 'toggle', def: '0',
       t: 'Power saving for idle devices',
@@ -1594,7 +1687,7 @@ html[data-style="mono"],html[data-style="mono"] body{
  "cpu_cap": "policy*/scaling_max_freq of every non-little cluster (nearest available frequency)|MediaTek: /proc/ppm/policy/hard_userlimit_max_cpu_freq = cluster frequency|Lock: chmod 0444 on that scaling_max_freq so non-root ROM services cannot raise it (thermal limits still apply; reset at reboot)",
  "prime_park": "cpuN/core_ctl/min_cpus = 0|cpuN/core_ctl/max_cpus = 0 (prime cluster only)|cpuN/core_ctl/enable = 1, only when the kernel has it at 0: checked afterwards (enable=1, max_cpus=0, and the cpu shows Paused/Isolated in core_ctl/global_state or is listed in cpu/isolated), otherwise enable goes back to 0|chmod 0444 on those three core_ctl nodes after a successful check (keeps the ROM from writing them)|sysfs values, back to stock after a reboot",
  "gpu_cap": "Qualcomm: kgsl-3d0/max_pwrlevel = index of the chosen frequency, or if rejected|kgsl-3d0/devfreq/max_freq = chosen frequency, or|kgsl-3d0/max_gpuclk = chosen frequency|MediaTek / Mali: devfreq/*mali*/max_freq = chosen frequency|never below the middle of the GPU table|Lock: chmod 0444 on that node so ROM services cannot raise it (thermal limits still apply; reset at reboot)",
- "gpu_idle": "Qualcomm: kgsl-3d0/force_clk_on, force_bus_on, force_rail_on, force_no_nap = 0|kgsl-3d0/bus_split = 1|kgsl-3d0/throttling = 1 (On) or 0 (Off), from the sub-option|kgsl-3d0/idle_timer = value (0 = untouched)|MediaTek / Mali: power_policy = coarse_demand",
+ "gpu_idle": "Qualcomm: kgsl-3d0/force_clk_on, force_bus_on, force_rail_on, force_no_nap = 0|kgsl-3d0/bus_split = 1|kgsl-3d0/throttling = 1 (On) or 0 (Off), from the sub-option|kgsl-3d0/idle_timer = value (0 = untouched)|kgsl-3d0/default_pwrlevel = min_pwrlevel (sub-option gpu_idle_low)|MediaTek / Mali: power_policy = coarse_demand",
  "walt_tune": "policy*/walt or schedutil: pl = 0, rtg_boost_freq = 0|policy*/walt or schedutil: hispeed_load, up_rate_limit_us (0 = untouched)|/proc/sys/walt/sched_boost = 0, sched_conservative_pl = 1 (only if the sub-option is on)|sub-option (Qualcomm): /proc/sys/walt (or kernel) sched_min_task_util_for_boost = 80, sched_min_task_util_for_colocation = 65, only when lower",
  "input_boost_off": "/proc/sys/walt/input_boost/input_boost_ms = 0, input_boost_freq = 0, sched_boost_on_input = 0|cpu_boost module input_boost_ms / powerkey_input_boost_ms = 0|MediaTek: /proc/perfmgr/tchbst/user/usrtch = enable 0",
  "bg_cpuset": "/dev/cpuset/background, system-background, restricted: cpus = little cluster|/dev/cpuctl/background, restricted: cpu.uclamp.max = value (0 = untouched)|/dev/cpuctl/system-background: cpu.uclamp.max = bg_sys_uclamp (0 = untouched), cpu.uclamp.latency_sensitive = 0 (bg_sys_latency)|sub-option: threads of logd, statsd, traced, tombstoned, diag-router, diag_mdlog, ipacm-diag, subsystem_ramdump, mobile_log_d, emdlogger*, connsyslogger, mdlogger, *hardware.atrace / health / memtrack / usb (never vibrator or lights), f2fs_gc, kgsl_low_prio -> /dev/cpuset/background/tasks and /dev/cpuctl/background/tasks (a restarted daemon goes back to its own group until the next boot)",
@@ -1618,7 +1711,7 @@ html[data-style="mono"],html[data-style="mono"] body{
  "ufs_pm": "*.ufshc (Qualcomm) or *.ufshci (MediaTek): clkgate_enable, clkscale_enable, hibern8_on_idle_enable = 1",
  "vm_tune": "vm.dirty_writeback_centisecs, vm.dirty_expire_centisecs|vm.dirty_background_ratio, vm.dirty_ratio|vm.stat_interval|(each 0 = untouched)",
  "io_tune": "/sys/block/{sd*,mmcblk*,dm-*}/queue/iostats = 0, add_random = 0",
- "debug_off": "kernel.printk = 0 4 1 4 (console quiet), printk_devkmsg = off|kernel.sched_schedstats = 0, nmi_watchdog = 0, perf_cpu_time_max_percent = 2|debug.exception-trace = 0|subsystem_restart enable_ramdumps / enable_mini_ramdumps = 0|tracing/tracing_on = 0|/sys/module/*/parameters/debug_mask = 0",
+ "debug_off": "kernel.printk = 0 4 1 4 (console quiet), printk_devkmsg = off|kernel.sched_schedstats = 0, nmi_watchdog = 0, perf_cpu_time_max_percent = 2|debug.exception-trace = 0|subsystem_restart enable_ramdumps / enable_mini_ramdumps = 0|tracing/tracing_on = 0, tracing/buffer_size_kb = 1 (when tracing is off)|kernel.tracepoint_printk = 0, bpf_stats_enabled = 0|/sys/module/*/parameters/debug_mask = 0",
  "debug_props": "runtime props (not saved): persist.vendor.ssr.enable_ramdumps, persist.sys.offlinelog.*, debug.atrace.tags.enableflags, persist.traced.enable, persist.ims.* debug logs, persist.data.qmi.adb_logmask, persist.debug.wfd.enable, persist.android.strictmode, profiler.force_disable_*, libc.debug.malloc, vidc.debug.level, debug.egl.profiler, debug.sf.dump, debug.hwc.otf",
  "wakelock_block": "boeffla_wakelock_blocker/wakelock_blocker = your list|minus every wakelock on the notification path (*rx*, *ipa*, *wow*, netmgr, NETLINK, rmnet, qmi, ril/radio/modem/ims, alarm, timerfd, fcm/gcm, bluetooth, data, sms, call)|skipped names are listed in the status and boot.log",
  "protect_apps": "dumpsys deviceidle whitelist +pkg (only if not already)|appops RUN_ANY_IN_BACKGROUND, RUN_IN_BACKGROUND, WAKE_LOCK = allow|appop 10008 (Xiaomi autostart, ignored on other ROMs) = allow|am set-inactive false, standby bucket = active|all reverted per app (to the mode it had before) when removed or turned off",
@@ -1637,7 +1730,17 @@ html[data-style="mono"],html[data-style="mono"] body{
  "tracking_off": "settings global network_watchlist_enabled, tron_enabled, gmscorestat_enabled, clearcut_enabled, analytics_enabled, uploading_enabled, ga_collection_enabled = 0|settings global limit_ad_tracking = 1",
  "debloat": "pm disable-user --user 0: com.miui.analytics, com.miui.daemon, com.miui.bugreport, com.miui.msa.global, com.miui.systemAdSolution, com.facebook.appmanager, com.facebook.services, com.facebook.system (if installed)|off / uninstall: enabled again (only what this feature disabled)",
  "joyose_off": "pm disable-user --user 0 com.xiaomi.joyose",
- "heat_guard": "keeper common/heat_watch.sh reads /sys/class/power_supply/battery/temp every 30 s (20 s while hot, not in deep sleep)|at heat_guard_temp (38-50 C): scaling_max_freq of the big / prime clusters = heat_guard_cpu % of their max, nearest step|refresh rate = heat_guard_rr Hz (nearest panel mode): with Adaptive refresh rate the touch keeper caps every rate it sets (heat.rr), otherwise settings system peak_refresh_rate / min_refresh_rate and secure miui_refresh_rate are lowered|3 C below the limit and at least 2 min later: the values written come back (big-core cap or full range); a value the ROM or another feature changed meanwhile is left alone|records in heat.save: put back when the keeper stops, at the next boot, on Revert, when the module is off, on uninstall",
+ "wl_hunt": "keeper common/soff_watch.sh (shared with the screen-off profile)|screen off wl_hunt_min min (5-60), not charging, at most every 10 min while awake: dumpsys power PARTIAL_WAKE_LOCK held that long (WorkSource uid, else uid)|user app uid only, not playing audio (dumpsys audio state:started), no call (telephony.registry mCallState), not in protected.list|cmd appops set <pkg> WAKE_LOCK ignore + am make-uid-idle <pkg>|wlh.save: mode before, put back at screen-on, keeper stop, boot, Revert, uninstall",
+ "alarm_hunt": "keeper common/soff_watch.sh (shared with the screen-off profile)|at a screen-off, at most every 6 h: dumpsys alarm '<uid>:<pkg> ... N wakeups' compared with the last look (same boot, 1 h to 2 days apart)|user app, not in protected.list, at alarm_hunt_rate (20-120) wake-ups an hour or more, bucket active / working set / frequent: am set-standby-bucket <pkg> rare|rom.bak alarm_hunt|rbucket: the old bucket back when switched off, Revert, uninstall (only while the app is still in rare)",
+ "app_hib": "boot only, Android 12+: am get-standby-bucket (all apps), user apps in bucket 50 (never used), not running, not protected|cmd app_hibernation set-state <pkg> true|rom.bak app_hib|hib: set-state false when switched off, Revert, uninstall (apps opened since are dropped)",
+ "drain_monitor": "device_config activity_manager bg_current_drain_monitor_enabled = true, bg_auto_restrict_abusive_apps = true (Android 13+)",
+ "alarm_quota": "device_config alarm_manager allow_while_idle_quota = 36 / 24 / 12 (Android 12+, default 72 per hour)",
+ "dozewl_clean": "boot: dumpsys deviceidle whitelist, user entries not protected / default / bound / essential: dumpsys deviceidle whitelist -<pkg>|rom.bak uwl: whitelist +<pkg> when switched off, Revert, uninstall",
+ "fastpair_off": "settings secure fast_pair_scan_enabled = 0 (only with Play services)",
+ "ble_soff": "device_config bluetooth screen_off_low_power_interval_millis = 20480 (512 ms window), screen_off_balanced_interval_millis = 1460 (183 ms window), Android 13+",
+ "low_bat": "keeper common/bat_watch.sh with common/saver.sh, level read every 60 s while awake|stage 1 at low_bat_level (20/25/30) %: Battery Saver (cmd power set-mode 1) only if it was off|2 at 15 %: cmd netpolicy set restrict-background true, Play services / protected / default app uids added to the allow list|3 at 10 %: user apps in bucket 10/20/30 not on screen: am set-standby-bucket rare|4 at 5 %: am kill-all once|left 3 % above the stage level or on the charger: low.save put back (Data Saver, allow list, buckets still rare)",
+ "night_saver": "keeper common/bat_watch.sh with common/saver.sh|between night_saver_from and night_saver_to, on battery: Battery Saver on if it was off (saver.own); off again at the end only if HyperCool turned it on|you turning it off is kept until the next night",
+ "heat_guard": "keeper common/heat_watch.sh reads /sys/class/power_supply/battery/temp every 30 s (20 s while hot, not in deep sleep)|at heat_guard_temp (38-50 C): scaling_max_freq of the big / prime clusters = heat_guard_cpu % of their max, nearest step|refresh rate = heat_guard_rr Hz (nearest panel mode): with Adaptive refresh rate the touch keeper caps every rate it sets (heat.rr), otherwise settings system peak_refresh_rate / min_refresh_rate and secure miui_refresh_rate are lowered|3 C below the limit and at least 2 min later: the values written come back (big-core cap or full range); a value the ROM or another feature changed meanwhile is left alone|heat_guard_bg: up to 3 user apps at 20% CPU or more (common/cpunow.sh, 2 s), not on screen / playing audio / protected: cmd appops set RUN_ANY_IN_BACKGROUND ignore until cooled (heat_bg.save)|heat_guard_dex: hot on the charger: cmd package cancel-bg-dexopt-job once per hot period|heat_guard_saver: hot, screen off, on battery: Battery Saver (common/saver.sh) until it cools or the screen turns on|records in heat.save: put back when the keeper stops, at the next boot, on Revert, when the module is off, on uninstall",
  "log_reduce": "runtime prop log.tag = W (not saved)",
  "saver_policy": "settings global battery_saver_constants = chosen profile (only used while Battery Saver is on)|disable_vibration / vibration_disabled = false (Battery Saver keeps vibration and haptics), true only with the sub-option",
  "saver_trigger": "settings global automatic_power_save_mode = 0, low_power_trigger_level = %",
@@ -1650,7 +1753,7 @@ html[data-style="mono"],html[data-style="mono"] body{
  "apply_delay": "nothing - only controls when the one-shot apply starts",
  "x_sched": "kernel: sched_migration_cost_ns 5 ms, sched_nr_migrate 32 (CFS debug kernels only), sched_util_clamp_min_rt_default 0 (RT tasks not forced to the top frequency)|schedutil: up_rate_limit_us 5000, hispeed_load 99 (only where present; skipped while Less aggressive CPU governor is on, it owns these two values)|interactive: go_hispeed_load 99|/dev/stune/top-app: schedtune.prefer_idle = 0, schedtune.boost = 0 (old kernels)",
  "x_kquiet": "edac/qcom-llcc log_ce, log_ue = 0|bpf_trace_printk enable = 0|printk_ratelimit = 5|vm.block_dump = 0, kernel.random wakeup thresholds 256/320|ftrace_dump_on_oops = 0, qcom_ramdump enable_dump_collection = 0|msm_show_resume_irq debug_mask = 0, vm.oom_dump_tasks = 0|f2fs iostat_enable = 0, platform snapshot_crashdumper = 0, qdf_log_dump_at_kernel_enable = N|soft_watchdog = 0, hung_task_timeout_secs = 0 (debug detectors only, the hardware watchdog stays on), printk console_suspend = Y",
- "x_net": "net.ipv4: tcp_slow_start_after_idle = 0|tcp_no_metrics_save = 1, tcp_fastopen = 3|fs.inotify max_user_watches = 262144, max_user_instances = 512|sub-option x_net_tcp: tcp_congestion_control = bbr3 / bbr2 / bbrplus / bbr / westwood / cubic (first available), tcp_low_latency 1, tcp_ecn 2 (only when the server asks), tcp_sack 1, tcp_timestamps 0|tcp_syncookies untouched (stays on)",
+ "x_net": "net.ipv4: tcp_slow_start_after_idle = 0|tcp_no_metrics_save = 1, tcp_fastopen = 3, tcp_mtu_probing = 1|fs.inotify max_user_watches = 262144, max_user_instances = 512|sub-option x_net_tcp: tcp_congestion_control = bbr3 / bbr2 / bbrplus / bbr / westwood / cubic (first available), tcp_low_latency 1, tcp_ecn 2 (only when the server asks), tcp_sack 1, tcp_timestamps 0|tcp_syncookies untouched (stays on)",
  "x_io": "/sys/block/sd*, mmcblk*, nvme*: nomerges = 0, rq_affinity = 1",
  "x_xiaomi_fw": "migt: enable_pkg_monitor = 0, glk_freq_limit_walt = 0, boost_policy = 0, glk_disable = 1, force_stask_to_big = 0|metis: suspend_vip_enable = 0, mi_link_enable = 0, mi_switch_enable = 0",
  "x_ram_opt": "vm: vfs_cache_pressure 80, overcommit 1/75, watermark_boost_factor 0, compaction_proactiveness 0, page-cluster 0|device_config: usap_pool_enabled = false, use_compaction = true (restored when off)|classic LMK minfree, or lmkd ro.lmk.* props by level (runtime only, lmkd.reinit; the old values are put back when the switch goes off)|vendor reclaim off: process_reclaim, mi_reclaim, memplus, opchain",
@@ -1671,7 +1774,7 @@ html[data-style="mono"],html[data-style="mono"] body{
  "x_cache_notify": "after each app cache clean (daily keeper and Clean now): cmd notification post as the shell user, tag hc_cache, text = MB freed and apps cleaned|nothing else changes",
  "boot_notify": "after the one-shot apply: cmd notification post as the shell user, tag hc_boot, text = features applied / partly applied / failed|nothing else changes",
  "x_rpm": "/sys/bus/usb, i2c and spi devices/*/power/control = auto (only devices with runtime PM)|left on: input devices (touch, keys, HID), USB audio / HID / video / wireless, and touch, fingerprint, NFC, audio, haptics, charger and PMIC drivers|stock values return after a reboot when off",
- "x_vm_lite": "vm.page-cluster = 0|vm.compaction_proactiveness = 0 (kernel 5.9+)|stock values return after a reboot when off",
+ "x_vm_lite": "vm.page-cluster = 0|vm.compaction_proactiveness = 0 (kernel 5.9+)|transparent_hugepage enabled = never, defrag = never, khugepaged/defrag = 0|stock values return after a reboot when off",
  "x_cache_auto": "keeper common/cache_clean.sh: sleeps 15 min steps (first check 15 min after boot), every x_cache_days days (1-7) runs: du of /data/user/*/*/cache, /data/user_de/*/*/cache and /data/media/*/Android/data/*/cache (all users and volumes); with an empty keep list pm trim-caches (Android frees app caches), with a keep list it empties the other cache folders itself (listed apps are not touched); du again|result in /data/adb/hypercool/cache_clean.last (cleared KB, apps cleaned, time, apps scanned)|skipped when the total cache is below the minimum|keeper stops when switched off (at its next check), when the module is disabled or removed",
  "x_props": "runtime props from common/x_props.txt via resetprop -n (never persisted, gone on reboot)|debug.sf/hwc show+dump flags (not gpu_comp_tiling / disable_backpressure), stagefright, profiler.*, brcm/oem dumps, service logging, detailed log_* outputs, lmk/dalvik debug props|debug.sf.enable_transaction_tracing = false (SurfaceFlinger, read when it starts), persist.sys.lmk.reportkills = false",
 };
@@ -1683,6 +1786,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     app_disable_pkgs: '',
     x_cache_keep_pkgs: '',
     game_mode_pkgs: '',
+    rr_app_pkgs: '',
     doze_custom: DOZE_AGGRESSIVE,
     saver_constants: SAVER_DEFAULT
   };
@@ -1697,15 +1801,18 @@ html[data-style="mono"],html[data-style="mono"] body{
         x_kquiet: '1', x_net: '1', x_io: '1', x_xiaomi_fw: '1', x_sched: '1', x_ram_opt: '1', x_ram_level: '1', x_gms_freeze: '1', x_track: '1',
         x_log_nuke: '1', x_diag: '1', x_props: '1', x_cache_auto: '1', x_cache_min: '0', x_kpower: '1', x_vm_lite: '1', x_eas: '1', soff_prof: '1', x_balanced: '1', x_kcommon: '1',
         soff_radio: '1', x_job_limit: '1', f2fs_gc: '1', x_dexopt_auto: '1', x_rpm: '1',
-        bus_cap: '75', screen_res: '90', game_mode: '1', game_mode_fps: '60', game_mode_scale: '80', temp_warn: '1', x_eas_cstate: '1' }, soft: true },
-    { n: 'Cool gaming', v: { cpu_cap: '95', gpu_cap: '0', gpu_idle: '1', gpu_throttle: '0', walt_tune: '0', bg_cpuset: '1',
+        bus_cap: '75', screen_res: '90', game_mode: '1', game_mode_fps: '60', game_mode_scale: '80', temp_warn: '1', x_eas_cstate: '1',
+        drain_monitor: '1', alarm_quota: '24', fastpair_off: '1', ble_soff: '1', low_bat: '1' }, soft: true },
+    { n: 'Cool gaming', v: { cpu_cap: '95', gpu_cap: '0', bus_cap: '0', gpu_idle: '1', gpu_idle_timer: '0', gpu_throttle: '0', gpu_idle_low: '0',
+        walt_tune: '0', input_boost_off: '0', bg_cpuset: '1',
         cpu_idle: '1', ufs_pm: '1', vm_tune: '1', io_tune: '1', debug_off: '1', debug_props: '1', protect_apps: '1',
         bg_block: '1', app_freezer: '1', doze_aggr: '2', scan_off: '1', net_save: '1', standby: '1', stats_reduce: '1',
         tracking_off: '1', debloat: '1', log_reduce: '1', saver_policy: '1',
-        x_kquiet: '1', x_net: '1', x_io: '1', x_ram_opt: '1', x_ram_level: '1', x_multitask: '2', x_gms_freeze: '1', x_track: '1',
-        x_log_nuke: '1', x_diag: '1', x_props: '1', x_cache_auto: '1', x_cache_min: '0', x_vm_lite: '1', x_eas: '1', x_balanced: '1', x_kcommon: '1',
-        f2fs_gc: '1', x_dexopt_auto: '1', x_rpm: '1',
-        bus_cap: '90', game_mode: '1', game_mode_fps: '60', game_mode_scale: '90', chg_pause: '1', chg_pause_temp: '40', chg_pause_game: '1', temp_warn: '1', x_eas_cstate: '1' }, soft: true },
+        x_kquiet: '1', x_net: '1', x_net_tcp: '1', x_io: '1', x_ram_opt: '1', x_ram_level: '1', x_multitask: '2', x_gms_freeze: '1', x_track: '1',
+        x_log_nuke: '1', x_diag: '1', x_props: '1', x_cache_auto: '1', x_cache_min: '0', x_vm_lite: '1', x_eas: '1', x_eas_cstate: '1', x_balanced: '1', x_kcommon: '1',
+        f2fs_gc: '1', x_dexopt_auto: '1',
+        chg_pause: '1', chg_pause_temp: '40', chg_pause_game: '1', temp_warn: '1',
+        drain_monitor: '1', fastpair_off: '1', ble_soff: '1' }, soft: true },
     { n: 'Custom', v: 'custom' },
     { n: 'Kernel only', v: 'kernel' },
     { n: 'All off', v: 'off' }
@@ -1952,16 +2059,28 @@ html[data-style="mono"],html[data-style="mono"] body{
   }
   var F_ICON = {
     cpu_cap: 'cpu', prime_park: 'park', gpu_cap: 'gpu', gpu_idle: 'power', walt_tune: 'gauge', input_boost_off: 'touch',
-    bg_cpuset: 'layers', blur_off: 'blur', charge_cool: 'bolt', cpu_idle: 'moon', soff_prof: 'moon', wifi_keep: 'signal', soff_radio: 'bed', soff_data: 'dataoff', nr_off: 'signal', drain_alert: 'bell', hibernate: 'moon', bat_hist: 'chart', temp_warn: 'bell', game_mode: 'game', chg_pause: 'power', bus_cap: 'mem', screen_res: 'monitor', f2fs_gc: 'disk', x_dexopt_auto: 'disk', ufs_pm: 'disk',
+    bg_cpuset: 'layers', blur_off: 'blur', charge_cool: 'bolt', cpu_idle: 'moon', soff_prof: 'moon', wifi_keep: 'signal', soff_radio: 'bed', soff_data: 'dataoff', nr_off: 'signal', wl_hunt: 'lock', alarm_hunt: 'clock', drain_alert: 'bell', hibernate: 'moon', bat_hist: 'chart', temp_warn: 'bell', game_mode: 'game', chg_pause: 'power', bus_cap: 'mem', screen_res: 'monitor', f2fs_gc: 'disk', x_dexopt_auto: 'disk', ufs_pm: 'disk',
     vm_tune: 'mem', io_tune: 'pulse', debug_off: 'bug', debug_props: 'term', wakelock_block: 'lock', protect_apps: 'shield',
     app_bucket: 'apps', bg_block: 'ban', app_disable: 'warn', app_freezer: 'snow', doze_aggr: 'bed', devcfg_lock: 'sync', gms_doze: 'gms', scan_off: 'wifioff', loc_throttle: 'pulse',
-    net_save: 'signal', standby: 'hour', stats_reduce: 'chart', tracking_off: 'eyeoff', debloat: 'trash', joyose_off: 'game', heat_guard: 'warn',
+    net_save: 'signal', standby: 'hour', drain_monitor: 'chart', alarm_quota: 'clock', dozewl_clean: 'apps', fastpair_off: 'signal', ble_soff: 'signal', app_hib: 'moon', low_bat: 'saver', night_saver: 'moon', stats_reduce: 'chart', tracking_off: 'eyeoff', debloat: 'trash', joyose_off: 'game', heat_guard: 'warn',
     log_reduce: 'log', saver_policy: 'saver', saver_trigger: 'percent', refresh_rate: 'monitor', rr_adapt: 'monitor', rr_app: 'monitor', saver_dim: 'leaf', smart_px: 'layers', anim_scale: 'film', apply_delay: 'clock',
     x_sched: 'gauge', x_kquiet: 'bug', x_net: 'signal', x_io: 'disk', x_xiaomi_fw: 'game', x_balanced: 'sliders', x_kcommon: 'signal', x_ram_opt: 'mem',
     x_multitask: 'layers', x_zram: 'mem', x_gms_freeze: 'gms', x_track: 'eyeoff', x_log_nuke: 'log', x_diag: 'term',
     x_props: 'sliders', x_cache_auto: 'trash', x_cache_keep: 'shield', cpu_cap_little: 'cpu', x_cache_notify: 'bell', boot_notify: 'bell', x_kpower: 'leaf', x_vm_lite: 'mem', x_eas: 'leaf', x_job_limit: 'clock', x_compact: 'layers', x_rpm: 'power'
   };
-  var PAGE_OF = { heat: 'kernel', kdrain: 'kernel', protect: 'system', rdrain: 'system', saver: 'system', adv: 'system',
+  // each feature goes to the group that lists it, in that order
+  var SEC_POS = {};
+  SECTIONS.forEach(function (sec) { (sec.keys || []).forEach(function (k, i) { SEC_POS[k] = i; }); });
+  F.forEach(function (f, i) {
+    SECTIONS.forEach(function (sec) { if ((sec.keys || []).indexOf(f.k) >= 0) f.s = sec.id; });
+    f.pos = SEC_POS[f.k] !== undefined ? SEC_POS[f.k] : 100 + i;
+  });
+  var PAGE_INTRO = {
+    kernel: 'Heat, CPU / GPU limits and deep sleep. Applied at boot; new values work after a restart.',
+    system: 'Screen off, apps, Battery Saver and screen. Start at the top: the first groups save the most.'
+  };
+  var PAGE_OF = { heat: 'kernel', cpu: 'kernel', kdrain: 'kernel', soff: 'system', protect: 'system', rdrain: 'system', saver: 'system',
+    screen: 'system', bcheck: 'system', priv: 'system', adv: 'system',
     xk: 'more', xram: 'more', xgoogle: 'more', xlog: 'more', xstore: 'more', xpower: 'more' };
 
   function swHtml(id, label) {
@@ -1969,12 +2088,27 @@ html[data-style="mono"],html[data-style="mono"] body{
       '<svg class="on" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' +
       '<svg class="off" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></span></span></label>';
   }
+  // "New" tag: features new in this version, until their details are opened once (per device, in this
+  // WebUI's storage; a new version brings its own list)
+  var NEW_VER = '2.5.0';
+  var NEW_KEYS = ['wl_hunt', 'alarm_hunt', 'low_bat', 'night_saver', 'app_hib', 'drain_monitor', 'alarm_quota',
+    'dozewl_clean', 'fastpair_off', 'ble_soff', 'heat_guard'];
+  var newSeen = {};
+  try { (JSON.parse(localStorage.getItem('hc_new_seen') || '[]') || []).forEach(function (x) { newSeen[x] = 1; }); } catch (e) { newSeen = {}; }
+  function isNew(k) { return NEW_KEYS.indexOf(k) >= 0 && !newSeen[NEW_VER + ':' + k]; }
+  function seenNew(k) {
+    if (!isNew(k)) return;
+    newSeen[NEW_VER + ':' + k] = 1;
+    var t = $('new-' + k); if (t) t.remove();
+    try { localStorage.setItem('hc_new_seen', JSON.stringify(Object.keys(newSeen).filter(function (x) { return x.indexOf(NEW_VER + ':') === 0; }))); } catch (e) { /* no storage: it shows again next time */ }
+  }
   function openMore(k) {
     var f = F.filter(function (x) { return x.k === k; })[0];
     if (f && f.hideDetail) return;
     var m = $('more-' + k);
     if (!m) return;
     m.hidden = false;
+    seenNew(k);
     var it = $('it-' + k);
     it.classList.add('open');
     it.querySelectorAll('[data-exp]').forEach(function (x) { x.setAttribute('aria-expanded', 'true'); });
@@ -1990,6 +2124,7 @@ html[data-style="mono"],html[data-style="mono"] body{
             '<div class="ttl">' + esc(f.t) + '</div>' +
             '<div class="desc">' + esc(f.d) + '</div>' +
             '<div class="meta">' +
+            (isNew(f.k) ? '<span class="tag t-new" id="new-' + f.k + '">New</span>' : '') +
             (f.risk === 'exp' ? '<span class="tag ' + r[1] + '">' + r[0] + '</span>' : '') +
             '<span id="chip-' + f.k + '" style="display:contents"></span></div>' +
           '</div>';
@@ -2053,9 +2188,10 @@ html[data-style="mono"],html[data-style="mono"] body{
             (f.text.def ? '<button class="linkbtn" id="rst-' + f.text.k + '">Reset list</button>' : '') +
             '</div></div>';
         }
-        html += '<div class="xh">What it changes</div><ul class="xlist">' +
+        // the exact nodes and settings: folded away, for those who want them
+        html += '<details class="xdet"><summary class="xh">What it changes (technical)</summary><ul class="xlist">' +
           String(CHANGES[f.k] || '').split('|').map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') +
-          '</ul></div></div>';
+          '</ul></details></div></div>';
     return html;
   }
 
@@ -2063,10 +2199,26 @@ html[data-style="mono"],html[data-style="mono"] body{
     $('sec-kernel').innerHTML = '';
     $('sec-system').innerHTML = '';
     $('sec-more').innerHTML = '';
+    Object.keys(PAGE_INTRO).forEach(function (pg) {
+      var p = document.createElement('p'); p.className = 'ssub pintro'; p.textContent = PAGE_INTRO[pg];
+      $('sec-' + pg).appendChild(p);
+    });
+    // a row of group names at the top of each page: tap one to jump there
+    ['kernel', 'system', 'more'].forEach(function (pg) {
+      var j = document.createElement('div'); j.className = 'jump'; j.setAttribute('role', 'navigation'); j.setAttribute('aria-label', 'Groups');
+      SECTIONS.forEach(function (sec) {
+        if (PAGE_OF[sec.id] !== pg || !F.some(function (f) { return f.s === sec.id && f.risk !== 'exp'; })) return;
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = sec.title;
+        b.onclick = function () { var g = $('grp-' + sec.id); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+        j.appendChild(b);
+      });
+      $('sec-' + pg).appendChild(j);
+    });
     SECTIONS.forEach(function (sec) {
-      var items = F.filter(function (f) { return f.s === sec.id && f.risk !== 'exp'; });
+      var items = F.filter(function (f) { return f.s === sec.id && f.risk !== 'exp'; }).sort(function (a, b) { return a.pos - b.pos; });
       if (!items.length) return;
       var wrap = document.createElement('section');
+      wrap.id = 'grp-' + sec.id; wrap.className = 'grp';
       var html = '<h2 class="sh">' + esc(sec.title) + '</h2><p class="ssub">' + esc(sec.sub) + '</p><div class="group home-actions feature-list">';
       items.forEach(function (f) { html += itemHtml(f); });
       html += '</div>';
@@ -2168,6 +2320,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     var m = $('more-' + k);
     if (!m) return;
     m.hidden = !m.hidden;
+    if (!m.hidden) seenNew(k);
     var it = $('it-' + k), open = !m.hidden;
     it.classList.toggle('open', open);
     it.querySelectorAll('[data-exp]').forEach(function (x) { x.setAttribute('aria-expanded', open ? 'true' : 'false'); });
@@ -2242,7 +2395,7 @@ html[data-style="mono"],html[data-style="mono"] body{
         x.sel = [['0', z[2]]].concat(z[1].map(function (h) { return [String(h), rrLbl(h)]; }));
         x.def = '0';
         var nums = z[1].map(Number);
-        [saved, cfg].forEach(function (o) { if (o[z[0]] !== undefined && String(o[z[0]]) !== '0' && nums.indexOf(+o[z[0]]) < 0) o[z[0]] = '0'; });
+        [saved, cfg, last].forEach(function (o) { if (o[z[0]] !== undefined && String(o[z[0]]) !== '0' && nums.indexOf(+o[z[0]]) < 0) o[z[0]] = '0'; });
         if (sel) {
           sel.innerHTML = x.sel.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('');
           sel.value = cfg[z[0]];
@@ -2258,7 +2411,7 @@ html[data-style="mono"],html[data-style="mono"] body{
       var gx = fg.fields.filter(function (y) { return y.k === 'game_mode_fps'; })[0], gs = $('in-game_mode_fps');
       gx.def = gc.indexOf(60) >= 0 ? '60' : String(gc[gc.length - 1]);
       gx.sel = gc.map(function (h) { return [String(h), h + ' FPS' + (String(h) === gx.def ? ' (default)' : '')]; }).concat([['0', 'Don\u2019t change']]);
-      [saved, cfg].forEach(function (o) {
+      [saved, cfg, last].forEach(function (o) {
         if (o.game_mode_fps !== undefined && String(o.game_mode_fps) !== '0' && gc.indexOf(+o.game_mode_fps) < 0) o.game_mode_fps = gx.def;
       });
       if (gs) {
@@ -2274,7 +2427,7 @@ html[data-style="mono"],html[data-style="mono"] body{
         var ax = fa.fields[0], as = $('in-rr_app_hz');
         ax.def = ac.indexOf(60) >= 0 ? '60' : String(ac[ac.length - 1]);
         ax.sel = ac.map(function (h) { return [String(h), h + ' Hz' + (String(h) === ax.def ? ' (default)' : '')]; });
-        [saved, cfg].forEach(function (o) { if (o.rr_app_hz !== undefined && ac.indexOf(+o.rr_app_hz) < 0) o.rr_app_hz = ax.def; });
+        [saved, cfg, last].forEach(function (o) { if (o.rr_app_hz !== undefined && ac.indexOf(+o.rr_app_hz) < 0) o.rr_app_hz = ax.def; });
         if (as) {
           as.innerHTML = ax.sel.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('');
           as.value = cfg.rr_app_hz != null ? String(cfg.rr_app_hz) : ax.def;
@@ -2448,9 +2601,9 @@ html[data-style="mono"],html[data-style="mono"] body{
   }
 
   var PRESET_INFO = [
-    { i: 'star', d: 'Cooler cores, deeper sleep and safe defaults for most phones', x: 'Cooler big cores, a less aggressive governor, deeper sleep, messengers protected, safe Extras options and auto cache clean on' },
-    { i: 'leaf', d: 'Strongest savings: 88% big-core and 80% little-core caps, strict Doze, little background work', x: '88% big-core cap, 80% little-core cap, GPU one step below max, screen-off power profile, Maximum Doze, kernel wakelock blocker, restricted background apps, Joyose off, 60 Hz, Extreme Battery Saver at 20%, blur off, fewer background jobs, Location off during long screen-off, auto F2FS GC and dex2oat, power saving for idle devices, all Extras options except Multitasking and ZRAM, memory bus cap 75%, screen resolution 90%, Game battery mode (60 FPS, 80%), battery temperature warning and C-state aware scheduling. Pause / bypass charging, Battery history, Keep Wi-Fi on, Adaptive refresh rate, ZRAM, Multitasking and Compact background apps stay as you set them' },
-    { i: 'game', d: 'Keeps performance high and cuts heat: 95% CPU cap, background work limited', x: '95% CPU cap, GPU power collapse with throttling off, background apps on little cores, governor, refresh rate, Joyose and Game Turbo left stock, Performance multitasking, no app restriction, plus auto F2FS GC and dex2oat, power saving for idle devices, memory bus cap 90%, Game battery mode (60 FPS, 90%), bypass charging while gaming or at 40 °C, battery temperature warning and C-state aware scheduling. Battery history, Keep Wi-Fi on, Adaptive refresh rate, ZRAM and Compact background apps stay as you set them' },
+    { i: 'star', d: 'Cooler cores, deeper sleep and safe defaults for most phones', x: 'Cooler big cores, a calmer governor, deeper sleep, messengers protected, safe Extras and auto cache clean' },
+    { i: 'leaf', d: 'Strongest savings: 88% big-core and 80% little-core caps, strict Doze, little background work', x: '88% / 80% CPU caps, GPU one step lower, strict Doze, restricted background apps, 60 Hz, Extreme Battery Saver at 20%, Low-battery mode and the new standby switches. Your own choices for charging, history, refresh rate, ZRAM, Heat guard, Night saver and the hunters are kept' },
+    { i: 'game', d: 'Full GPU speed for games, a cooler CPU and no heat from charging while you play', x: 'Full GPU speed (no GPU or bus cap, throttling off, stock idle timer), stock touch boost and governor, 95% big-core cap, Performance multitasking, low-latency network, no background scans, bypass charging while gaming or at 40 °C. Game battery mode, Heat guard and your other own choices are kept' },
     { i: 'sliders', d: '' },
     { i: 'cpu', d: 'Kernel tweaks only; every system option is switched off', x: 'Only kernel tweaks (including the Extras kernel options); every system option is switched off' },
     { i: 'power', d: 'Every feature off: the module changes nothing at the next boot' }
@@ -2458,7 +2611,8 @@ html[data-style="mono"],html[data-style="mono"] body{
   // values a preset would load (lists and custom strings are not part of a preset)
   // personal settings, not tuning: no preset changes them
   // Max battery and Cool gaming list what they switch on; these are left as the user has them when a preset does not mention them
-  var PRESET_SOFT = { wifi_keep: 1, rr_adapt: 1, x_zram: 1, x_multitask: 1, x_compact: 1, chg_pause: 1, bat_hist: 1 };
+  var PRESET_SOFT = { wifi_keep: 1, rr_adapt: 1, x_zram: 1, x_multitask: 1, x_compact: 1, chg_pause: 1, bat_hist: 1,
+    game_mode: 1, heat_guard: 1, night_saver: 1, wl_hunt: 1, alarm_hunt: 1, dozewl_clean: 1, app_hib: 1 };
   function softKept(pr, f) { return !!(pr.soft && PRESET_SOFT[f.k] && pr.v[f.k] === undefined); }
   var PRESET_KEEP = { apply_delay: 1, boot_notify: 1, x_cache_notify: 1, x_cache_keep: 1, x_cache_keep_pkgs: 1, x_cache_days: 1 };
   function presetTarget(pr) {
@@ -2558,7 +2712,7 @@ html[data-style="mono"],html[data-style="mono"] body{
       Object.keys(d).forEach(function (k) {
         // keep the user's own lists
         if (k === 'protect_pkgs' || k === 'wl_list' || k === 'bg_block_pkgs' || k === 'app_disable_pkgs' || k === 'x_cache_keep_pkgs' ||
-            k === 'doze_custom' || k === 'saver_constants') return;
+            k === 'game_mode_pkgs' || k === 'rr_app_pkgs' || k === 'doze_custom' || k === 'saver_constants') return;
         if (PRESET_KEEP[k]) return;
         cfg[k] = d[k];
       });
@@ -2683,14 +2837,14 @@ html[data-style="mono"],html[data-style="mono"] body{
 
   /* io */
   var ORDER = [
-    ['Heat control (kernel)', ['cpu_cap', 'cpu_cap_lock', 'cpu_cap_little', 'cpu_cap_little_lock', 'prime_park', 'gpu_cap', 'gpu_cap_lock', 'bus_cap', 'bus_cap_lock', 'gpu_idle', 'gpu_idle_timer', 'gpu_throttle', 'walt_tune', 'walt_hispeed_load',
-      'walt_up_rate', 'walt_sched_boost_off', 'walt_task_util', 'input_boost_off', 'bg_cpuset', 'bg_uclamp', 'bg_daemons', 'bg_sys_uclamp', 'bg_sys_latency', 'blur_off', 'heat_guard', 'heat_guard_temp', 'heat_guard_cpu', 'heat_guard_rr', 'temp_warn', 'temp_warn_temp', 'temp_warn_cause', 'temp_warn_rise', 'game_mode', 'game_mode_fps', 'game_mode_scale', 'game_mode_pkgs', 'charge_cool', 'charge_cool_level', 'chg_pause', 'chg_pause_temp', 'chg_pause_level', 'chg_pause_game', 'chg_pause_game_screen', 'chg_pause_how']],
-    ['Battery drain (kernel)', ['soff_prof', 'soff_cpu', 'soff_gpu', 'soff_boost', 'wifi_keep', 'soff_radio', 'soff_radio_min', 'soff_radio_bt', 'soff_data', 'soff_data_min', 'soff_data_mobile', 'soff_data_nfc', 'nr_off', 'nr_off_soff', 'nr_off_min', 'nr_off_heat', 'drain_alert', 'drain_alert_notify', 'drain_alert_rate', 'drain_cause', 'drain_cause_min', 'bat_hist', 'cpu_idle', 'ufs_pm', 'vm_tune', 'vm_writeback', 'vm_stat_interval', 'vm_dirty_bg', 'vm_dirty', 'io_tune', 'debug_off',
+    ['Heat control (kernel)', ['cpu_cap', 'cpu_cap_lock', 'cpu_cap_little', 'cpu_cap_little_lock', 'prime_park', 'gpu_cap', 'gpu_cap_lock', 'bus_cap', 'bus_cap_lock', 'gpu_idle', 'gpu_idle_timer', 'gpu_idle_low', 'gpu_throttle', 'walt_tune', 'walt_hispeed_load',
+      'walt_up_rate', 'walt_sched_boost_off', 'walt_task_util', 'input_boost_off', 'bg_cpuset', 'bg_uclamp', 'bg_daemons', 'bg_sys_uclamp', 'bg_sys_latency', 'blur_off', 'heat_guard', 'heat_guard_temp', 'heat_guard_cpu', 'heat_guard_rr', 'heat_guard_bg', 'heat_guard_dex', 'heat_guard_saver', 'temp_warn', 'temp_warn_temp', 'temp_warn_cause', 'temp_warn_rise', 'game_mode', 'game_mode_fps', 'game_mode_scale', 'game_mode_pkgs', 'charge_cool', 'charge_cool_level', 'chg_pause', 'chg_pause_temp', 'chg_pause_level', 'chg_pause_game', 'chg_pause_game_screen', 'chg_pause_how']],
+    ['Battery drain (kernel)', ['soff_prof', 'soff_cpu', 'soff_gpu', 'soff_boost', 'wifi_keep', 'soff_radio', 'soff_radio_min', 'soff_radio_bt', 'soff_data', 'soff_data_min', 'soff_data_mobile', 'soff_data_nfc', 'nr_off', 'nr_off_soff', 'nr_off_min', 'nr_off_heat', 'drain_alert', 'drain_alert_notify', 'drain_alert_rate', 'drain_cause', 'drain_cause_min', 'wl_hunt', 'wl_hunt_min', 'alarm_hunt', 'alarm_hunt_rate', 'bat_hist', 'cpu_idle', 'ufs_pm', 'vm_tune', 'vm_writeback', 'vm_stat_interval', 'vm_dirty_bg', 'vm_dirty', 'io_tune', 'debug_off',
       'debug_props', 'wakelock_block', 'wl_list']],
-    ['Protected apps', ['protect_apps', 'protect_pkgs', 'app_bucket', 'bg_block', 'bg_block_pkgs', 'hibernate', 'hibernate_min', 'hibernate_mode', 'app_disable', 'app_disable_pkgs']],
+    ['Protected apps', ['protect_apps', 'protect_pkgs', 'app_bucket', 'bg_block', 'bg_block_pkgs', 'bg_block_exact', 'hibernate', 'hibernate_min', 'hibernate_mode', 'app_hib', 'app_disable', 'app_disable_pkgs']],
     ['Battery drain (HyperOS / ROM)', ['app_freezer', 'doze_aggr', 'doze_custom', 'devcfg_lock', 'gms_doze', 'scan_off', 'loc_throttle', 'net_save',
-      'standby', 'stats_reduce', 'tracking_off', 'debloat', 'joyose_off', 'log_reduce']],
-    ['Long battery / saver', ['saver_policy', 'saver_vib', 'saver_constants', 'saver_trigger', 'saver_dim', 'smart_px', 'refresh_rate', 'rr_adapt', 'rr_active', 'rr_idle', 'rr_hold', 'rr_app', 'rr_app_hz', 'rr_app_pkgs', 'anim_scale', 'screen_res']],
+      'standby', 'drain_monitor', 'alarm_quota', 'dozewl_clean', 'fastpair_off', 'ble_soff', 'stats_reduce', 'tracking_off', 'debloat', 'joyose_off', 'log_reduce']],
+    ['Long battery / saver', ['saver_policy', 'saver_vib', 'saver_constants', 'saver_trigger', 'low_bat', 'low_bat_level', 'low_bat_s1', 'low_bat_s2', 'low_bat_s3', 'low_bat_s4', 'night_saver', 'night_saver_from', 'night_saver_to', 'saver_dim', 'smart_px', 'refresh_rate', 'rr_adapt', 'rr_active', 'rr_idle', 'rr_hold', 'rr_app', 'rr_app_hz', 'rr_app_pkgs', 'anim_scale', 'screen_res']],
     ['Advanced', ['apply_delay', 'boot_notify']],
     ['More: extra kernel', ['x_sched', 'x_kquiet', 'x_net', 'x_net_tcp', 'x_io', 'x_xiaomi_fw', 'x_balanced', 'x_bal_bus', 'x_kcommon']],
     ['More: RAM', ['x_ram_opt', 'x_ram_level', 'x_multitask', 'x_compact', 'x_zram', 'x_zram_size', 'x_zram_custom', 'x_zram_alg']],
@@ -2854,7 +3008,7 @@ html[data-style="mono"],html[data-style="mono"] body{
       var d = defaults();
       var fileCfg = migrate(parseKV(sec.CFG));
       saved = {};
-      var LISTS = { protect_pkgs: 1, wl_list: 1, bg_block_pkgs: 1, app_disable_pkgs: 1, x_cache_keep_pkgs: 1 };
+      var LISTS = { protect_pkgs: 1, wl_list: 1, bg_block_pkgs: 1, app_disable_pkgs: 1, x_cache_keep_pkgs: 1, game_mode_pkgs: 1, rr_app_pkgs: 1 };
       Object.keys(d).forEach(function (k) {
         var v = fileCfg[k];
         saved[k] = (v !== undefined && (v !== '' || LISTS[k])) ? v : d[k];
@@ -3231,7 +3385,11 @@ html[data-style="mono"],html[data-style="mono"] body{
       'for n in health cycle_count charge_full charge_full_design capacity temp voltage_now current_now technology status charge_counter soh state_of_health; do ' +
       '[ -f $P/$n ] && echo "$d.$n=$(cat $P/$n 2>/dev/null)"; done; done',
     'for n in soh cycle_count; do [ -f /sys/class/qcom-battery/$n ] && echo "qcb.$n=$(cat /sys/class/qcom-battery/$n 2>/dev/null)"; done',
-    'dumpsys battery 2>/dev/null | sed -n "s/^ *\\([A-Za-z][A-Za-z ]*\\): \\(.*\\)$/db.\\1=\\2/p"'
+    'dumpsys battery 2>/dev/null | sed -n "s/^ *\\([A-Za-z][A-Za-z ]*\\): \\(.*\\)$/db.\\1=\\2/p"',
+    // Android's own learned capacity (battery stats) and the health HAL (Android 14+, often not allowed)
+    'T=""; command -v timeout >/dev/null 2>&1 && T="timeout 8"; $T dumpsys batterystats --charged 2>/dev/null | sed -nE "s/^ *(Last|Min|Max) learned battery capacity: *([0-9]+).*/bs.\\1=\\2/p" | head -n 3',
+    'T=""; command -v timeout >/dev/null 2>&1 && T="timeout 4"; $T dumpsys android.hardware.health.IHealth/default 2>/dev/null | sed "s/ *[:=] */=/g" | tr -s " ,{}" "\\n" | sed -n "s/^[A-Za-z]*[Ss]tate[Oo]f[Hh]ealth=\\(-*[0-9][0-9]*\\)$/hal.soh=\\1/p; s/^[A-Za-z]*[Mm]anufacturing[Dd]ate[Ss]econds=\\([0-9][0-9]*\\)$/hal.mfd=\\1/p" | head -n 2',
+    '[ -s ' + DATA + '/cap.log ] && { n=0; while IFS="|" read -r t a b m; do n=$((n + 1)); echo "cap.$n=$m"; done < ' + DATA + '/cap.log; }; true'
   ].join('\n');
   var HEALTH = { 1: 'Unknown', 2: 'Good', 3: 'Overheat', 4: 'Dead', 5: 'Over voltage', 6: 'Failure', 7: 'Cold' };
   // dumpsys battery prints the health as a word ("GOOD"), some kernels print the number
@@ -3283,6 +3441,20 @@ html[data-style="mono"],html[data-style="mono"] body{
       rows.push(['Voltage', volt ? volt.toFixed(2) + ' V' : na]);
       rows.push(['Current', ma ? ma + ' mA' + (st ? ' (' + st.toLowerCase() + ')' : '') : na]);
       rows.push(['Technology', tech || na]);
+      // Android's learned capacity, the health HAL and the capacity measured by HyperCool from charges
+      var bl = +pick(b, ['bs.Last']), bmn = +pick(b, ['bs.Min']), bmx = +pick(b, ['bs.Max']);
+      if (bl > 0) rows.push(['Learned capacity (Android)', bl + ' mAh' + (bmn > 0 && bmx > 0 && bmn !== bmx ? ' (' + bmn + '\u2013' + bmx + ')' : '') + (des ? ', ' + Math.round(bl / des * 1000) / 10 + '% of design' : '')]);
+      var hsoh = +pick(b, ['hal.soh']);
+      if (hsoh > 0 && hsoh <= 100) rows.push(['State of health (Android)', hsoh + '%']);
+      var hmf = +pick(b, ['hal.mfd']);
+      if (hmf > 1e9) rows.push(['Battery made', new Date(hmf * 1000).toLocaleDateString()]);
+      var cm = Object.keys(b).filter(function (k) { return /^cap\.\d+$/.test(k); }).map(function (k) { return +b[k]; }).filter(function (v) { return v >= 1000 && v <= 20000; }).sort(function (x, y) { return x - y; });
+      if (cm.length) {
+        var med = cm.length % 2 ? cm[(cm.length - 1) / 2] : Math.round((cm[cm.length / 2 - 1] + cm[cm.length / 2]) / 2);
+        rows.push(['Measured from your charges', med + ' mAh' + (des ? ', ' + Math.round(med / des * 1000) / 10 + '% of design' : '') + ' (' + cm.length + ' charge' + (cm.length > 1 ? 's' : '') + ' of 30% or more)']);
+      } else if (cfg.bat_hist === '1') {
+        rows.push(['Measured from your charges', 'after the first charge of 30% or more']);
+      }
       var head = pct ? 'Battery health ' + pct + '%' : (hs || hd ? 'Battery ' + (hs || hd) : 'Battery check');
       modal(head, '<div class="bcpop"><table>' +
         rows.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td>' + esc(String(x[1])) + '</td></tr>'; }).join('') +
@@ -3717,6 +3889,20 @@ html[data-style="mono"],html[data-style="mono"] body{
     ],
     '2.4.2': [
       ['Bluetooth and NFC come back reliably', 'After a screen-off, Bluetooth or NFC could stay off: the restore read its save file on stdin, so a skipped entry was lost when the file was emptied. Every saved radio is put back now, also at boot, on Revert and when the module is disabled.']
+    ],
+    '2.5.0': [
+      ['Wake lock and alarm hunters', 'Off by default. An app that keeps the phone awake for long with the screen off loses its wake lock until the screen turns on, and apps that wake the phone with alarms many times an hour are slowed down until you open them.'],
+      ['Heat guard does more', 'Heat guard and Cooler charging are no longer experimental. While hot, Heat guard can also hold the busiest background apps, stop Android’s app optimizing on the charger and turn on Battery Saver when the screen is off.'],
+      ['Low-battery mode and night Battery Saver', 'Off by default. Saving gets stronger in four steps as the battery runs low (Battery Saver, Data Saver, idle apps, background closed), and Battery Saver can turn on by itself at night.'],
+      ['Less background drain', 'New switches: fewer alarms in Doze, Android’s background drain monitor, cleaning the not-optimized list, hibernating never-used apps, Fast Pair scanning off and slower Bluetooth scans with the screen off. Block background apps can take exact alarms away too.'],
+      ['Battery health and history', 'Battery history now shows the hours spent at 40 °C and 45 °C over 7 days and the capacity measured from your charges. Battery health adds Android’s learned capacity and state of health where the ROM gives them. The screen-off drain line says how much of the time the phone really slept.'],
+      ['GPU, Xiaomi boosts and kernel', 'GPU power collapse starts the GPU at its lowest level after idle, and the Xiaomi framework tweak also turns off the perfmgr boost where it exists. Less background memory work also turns off huge-page merging, Turn off kernel debug gives the trace buffer back to RAM, and Faster network connections adds MTU probing.'],
+      ['HyperCool colour', 'The HyperCool colour in Settings, Colors now matches the logo (a plum accent with a pink snowflake) and sits at the top of the list.'],
+      ['Quick presets', 'Now right under Recent activity. Max battery adds the new standby switches and Low-battery mode; Cool gaming gives games full GPU speed (throttling off, no GPU or bus cap) with bypass charging. Both keep your own choices for Heat guard, Night saver and the hunters.'],
+      ['Easier to find your way', 'Features are grouped by what they do: Heat and charging, CPU and GPU limits, Deep sleep, Screen off, Apps, Standby drain, Battery Saver, Screen and more. Tap a group name at the top of a page to jump there. New features carry a New tag until you open them, and long explanations are shorter.'],
+      ['Bug report', 'Now also has Heat guard, the wake lock and alarm hunters, Battery Saver and low-battery mode, heat hours, measured capacity and the new standby switches.'],
+      ['Recent activity', 'Shows what the wake lock and alarm hunters, the busy-app hold of Heat guard, Low-battery mode and Night Battery Saver did, with app names and a Block in background button for the apps the hunters caught.'],
+      ['Fixed', '“Applies after restart” no longer stays on Lower refresh rate for chosen apps (and similar options) after a restart.']
     ]
   };
   function whatsNew(ver) {
@@ -3813,7 +3999,7 @@ html[data-style="mono"],html[data-style="mono"] body{
   };
 
   /* battery history: bat_hist.csv of the battery keeper (time,level,temp,charger,screen,paused) */
-  var bhRows = [], bhSpan = 24;
+  var bhRows = [], bhSpan = 24; var bhHeat = null;
   function bhParse(txt) {
     var out = [];
     String(txt || '').split('\n').forEach(function (l) {
@@ -3900,8 +4086,11 @@ html[data-style="mono"],html[data-style="mono"] body{
       '<tr><td>Drain, screen off</td><td>' + esc(bhRate(st.off)) + '</td></tr>' +
       '<tr><td>Charged</td><td>' + (st.gain ? '+' + st.gain + '%' : 'not on the charger') + '</td></tr>' +
       '<tr><td>Temperature</td><td>' + (st.tmin == null ? 'not readable' : st.tmin.toFixed(1) + ' – ' + st.tmax.toFixed(1) + ' °C') + '</td></tr>' +
-      '<tr><td>Points</td><td>' + real + '</td></tr></table>' +
-      '<div class="hint">A point every 5 minutes while the phone is awake. Deep sleep leaves gaps; the line joins them and the drop counts for the screen state before the gap.</div></div>';
+      '<tr><td>Points</td><td>' + real + '</td></tr>' +
+      (bhHeat && bhHeat.c > 0 ? '<tr><td>At 40 °C or more</td><td>' + esc(bhDur(bhHeat.a / 3600)) + ' in ' + bhHeat.d + ' day' + (bhHeat.d > 1 ? 's' : '') + '</td></tr>' +
+        '<tr><td>At 45 °C or more</td><td>' + esc(bhDur(bhHeat.b / 3600)) + '</td></tr>' : '') + '</table>' +
+      '<div class="hint">A point every 5 minutes while the phone is awake. Deep sleep leaves gaps; the line joins them and the drop counts for the screen state before the gap.' +
+      (bhHeat && bhHeat.c > 0 ? ' Hours at 40 / 45 °C are for the last 7 days of awake time: heat is what wears a battery most.' : '') + '</div></div>';
   }
   function bhBind() {
     $('m-body').querySelectorAll('.bh-seg button').forEach(function (b) {
@@ -3918,8 +4107,13 @@ html[data-style="mono"],html[data-style="mono"] body{
     if (!HAS_KSU) return;
     var btn = this;
     btn.disabled = true;
-    exec('cat ' + DATA + '/bat_hist.csv 2>/dev/null').then(function (r) {
-      bhRows = bhParse(r.stdout);
+    exec('cat ' + DATA + '/bat_hist.csv 2>/dev/null; echo "#HEAT"; cat ' + DATA + '/heat.days 2>/dev/null').then(function (r) {
+      var parts = String(r.stdout || '').split('#HEAT');
+      bhRows = bhParse(parts[0]);
+      // heat.days: <date> <seconds read> <seconds at 40 C+> <seconds at 45 C+>, the last 7 days count
+      bhHeat = { c: 0, a: 0, b: 0, d: 0 };
+      var days = (parts[1] || '').split('\n').filter(function (l) { return /^\d{4}-\d\d-\d\d \d+ \d+ \d+$/.test(l.trim()); }).slice(-7);
+      days.forEach(function (l) { var x = l.trim().split(' '); bhHeat.c += +x[1]; bhHeat.a += +x[2]; bhHeat.b += +x[3]; bhHeat.d++; });
       if (bhRows.length < 2) {
         var off = String(saved.bat_hist) !== '1';
         modal('Battery history', off ?
@@ -4082,7 +4276,7 @@ html[data-style="mono"],html[data-style="mono"] body{
       ' echo "kernel=$(uname -r)"; echo "root=$( [ -x /data/adb/ksud ] && /data/adb/ksud -V; magisk -c 2>/dev/null; [ -x /data/adb/apd ] && echo APatch)";' +
       ' echo "== module"; cat $M/module.prop; for x in disable remove update; do [ -e $M/$x ] && echo "flag: $x"; done; echo "last boot: $(cat $D/last_boot 2>/dev/null)";' +
       ' echo "== status"; cat $D/status.conf;' +
-      ' echo "== keepers"; for k in soff_watch bat_watch cache_keeper rr_watch cpu_watch; do p=$(cat $D/$k.pid 2>/dev/null); [ -n "$p" ] && echo "$k pid=$p $( [ -d /proc/$p ] && echo running || echo stopped)"; done; cat $D/soff_watch.state $D/rr_watch.state $D/compact.state $D/soff_radio.save $D/f2fs_gc.state $D/f2fs_gc.meta $D/f2fs_gc.save $D/dexopt_auto.meta $D/dexopt_auto.run $D/boot_tries $D/safe_mode 2>/dev/null; echo "== top battery use"; sh $M/common/topdrain.sh 10 2>&1 | head -n 16; echo "== top battery use, raw dump"; sh $M/common/topdrain.sh raw 2>&1 | head -n 70; echo "== job limit"; dumpsys jobscheduler 2>/dev/null | grep -E "^ *(min_ready_cpu_only_jobs_count|min_ready_non_active_jobs_count|max_cpu_only_job_batch_delay_ms|max_non_active_job_batch_delay_ms|conn_max_connectivity_job_batch_delay_ms)=";' +
+      ' echo "== keepers"; for k in soff_watch bat_watch heat_watch cache_keeper rr_watch cpu_watch; do p=$(cat $D/$k.pid 2>/dev/null); [ -n "$p" ] && echo "$k pid=$p $( [ -d /proc/$p ] && echo running || echo stopped)"; done; cat $D/soff_watch.state $D/rr_watch.state $D/compact.state $D/soff_radio.save $D/f2fs_gc.state $D/f2fs_gc.meta $D/f2fs_gc.save $D/dexopt_auto.meta $D/dexopt_auto.run $D/boot_tries $D/safe_mode 2>/dev/null; echo "== top battery use"; sh $M/common/topdrain.sh 10 2>&1 | head -n 16; echo "== top battery use, raw dump"; sh $M/common/topdrain.sh raw 2>&1 | head -n 70; echo "== job limit"; dumpsys jobscheduler 2>/dev/null | grep -E "^ *(min_ready_cpu_only_jobs_count|min_ready_non_active_jobs_count|max_cpu_only_job_batch_delay_ms|max_non_active_job_batch_delay_ms|conn_max_connectivity_job_batch_delay_ms)=";' +
       ' echo "== config"; cat $D/config.conf;' +
       ' echo "== battery"; dumpsys battery 2>/dev/null;' +
       ' echo "== cache keep log"; cat $D/cache_keep.log 2>/dev/null;' +
@@ -4092,6 +4286,11 @@ html[data-style="mono"],html[data-style="mono"] body{
       ' echo "== activity log (last 50)"; tail -n 50 $D/keeper.log 2>/dev/null;' +
       ' echo "== hibernate"; cat $D/hibernate.state 2>/dev/null;' +
       ' echo "== battery keeper"; cat $D/bat_watch.state $D/batp.node $D/batp.save $D/batp.games 2>/dev/null; echo "== game mode"; cat $D/game.save 2>/dev/null;' +
+      ' echo "== heat guard"; cat $D/heat_watch.state 2>/dev/null; echo; echo "limits:"; cat $D/heat.save 2>/dev/null; echo "apps held:"; cat $D/heat_bg.save 2>/dev/null;' +
+      ' echo "== wake lock / alarm hunters"; echo "held now:"; cat $D/wlh.save 2>/dev/null; echo "alarm look:"; head -n 12 $D/alarm.prev 2>/dev/null; echo "slowed:"; grep "^alarm_hunt|" $D/backup/rom.bak 2>/dev/null;' +
+      ' echo "== battery saver / low battery"; echo "low_power=$(settings get global low_power 2>/dev/null) data_saver=$(cmd netpolicy get restrict-background 2>/dev/null)"; ls $D 2>/dev/null | grep "^saver\\."; echo "low.save:"; cat $D/low.save 2>/dev/null;' +
+      ' echo "== heat hours / measured capacity"; cat $D/heat.days 2>/dev/null; cat $D/cap.log 2>/dev/null;' +
+      ' echo "== standby lists"; echo "protected: $(cat $D/protected.list 2>/dev/null | grep -c .) apps"; for x in app_hib dozewl_clean bg_block alarm_quota drain_monitor fastpair_off ble_soff; do echo "$x: $(cat $D/backup/rom.bak 2>/dev/null | grep -c "^$x|") records"; done; grep "^app_hib|" $D/backup/rom.bak 2>/dev/null | cut -d"|" -f4 | head -n 30 | tr "\\n" " "; echo;' +
       ' echo "== boot log"; cat $D/boot.log 2>/dev/null || echo "(no boot log yet)";' +
       ' } > "$f" 2>&1 || { echo "write failed" >&2; exit 4; }; echo "OK|$f"').then(function (r) {
       var m = /OK\|(.+)/.exec(r.stdout || '');
@@ -4285,7 +4484,10 @@ html[data-style="mono"],html[data-style="mono"] body{
   }
   // Show all filters: which sources each one shows
   var KP_FLT = [['all', 'All'], ['auto', 'Keepers'], ['manual', 'Manual'], ['drain', 'Idle drain']];
+  // what the wake lock / alarm hunters did: keeper actions, with the app at the start of the details
+  var KP_HUNT = /^(Wake lock stopped|Alarm-heavy app slowed)$/;
   function kpGroup(e) {
+    if (e.k === 'drain' && KP_HUNT.test(e.a || '')) return 'auto';
     if (e.k === 'idle' || e.k === 'drain') return 'drain';
     if (e.k === 'tools' || e.k === 'settings' || /\(manual\)/.test(e.a)) return 'manual';
     return 'auto';
@@ -4294,7 +4496,7 @@ html[data-style="mono"],html[data-style="mono"] body{
   function kpTone(e) {
     var a = e.a || '', r = e.r || '', m;
     if (e.k === 'idle' || e.k === 'drain') {
-      if (/^Kept awake by /.test(a)) return 'warn';
+      if (/^Kept awake by /.test(a) || KP_HUNT.test(a)) return 'warn';
       if (/<[\d.]+%\/h/.test(a)) return '';
       m = /([\d.]+)%\/h/.exec(a);
       return !m ? '' : +m[1] > 2 ? 'bad' : +m[1] > 1 ? 'warn' : '';
@@ -4358,7 +4560,8 @@ html[data-style="mono"],html[data-style="mono"] body{
   var PKG_RE = /\b[a-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+){1,}\b/g;
   function kpPkgLine(e) {
     return (e.k === 'screen-off' || e.k === 'tools') && /^(Apps hibernated|Background apps closed)/.test(e.a || '') ||
-      e.k === 'drain' && /^Kept awake by /.test(e.a || '');
+      e.k === 'drain' && (/^Kept awake by /.test(e.a || '') || KP_HUNT.test(e.a || '')) ||
+      e.k === 'heat' && e.a === 'Busy apps held';
   }
   function kpLabelAll(list) {
     var need = [];
@@ -4375,7 +4578,8 @@ html[data-style="mono"],html[data-style="mono"] body{
   }
   function kpNames(txt) { return String(txt).replace(PKG_RE, function (p) { return kpLbl[p] || p; }); }
   function kpApp(e) {
-    var m = e.k === 'drain' && /^Kept awake by ([A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+)$/.exec(e.a || '');
+    var m = e.k === 'drain' && (/^Kept awake by ([A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+)$/.exec(e.a || '') ||
+      KP_HUNT.test(e.a || '') && /^([A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+) /.exec(e.r || ''));
     if (!m) return '';
     return '<div class="kp-app">' + blkHtml(m[1]) + '</div>';
   }
@@ -4430,7 +4634,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     kpAll = kpLog.concat(kpIdle).map(function (e, i) { return { e: e, s: kpKey(e.t, e.y), i: i }; })
       .sort(function (x, y) { return x.s < y.s ? -1 : x.s > y.s ? 1 : x.i - y.i; }).map(function (x) { return x.e; });
     $('kp-list').innerHTML = kpAll.length ? kpRows(kpAll.slice(-3))
-      : '<li class="kp-empty">No activity yet. Cache cleans, app optimization, F2FS cleanup, heat events, manual actions and the daily idle drain show up here.</li>';
+      : '<li class="kp-empty">No activity yet. Cache cleans, app optimization, F2FS cleanup, heat events, wake lock and alarm hunters, low battery, manual actions and the daily idle drain show up here.</li>';
     $('kp-log').disabled = !kpAll.length;
     kpBind($('kp-list').parentNode);
     // the Idle drain card may have been drawn before the log arrived: draw it again with the log
@@ -4439,11 +4643,11 @@ html[data-style="mono"],html[data-style="mono"] body{
   /* keeper status: which background keepers run now (pid file + /proc), tap to open */
   var KS = [
     { p: 'soff_watch', n: 'soff_watch', st: 'soff_watch.state', k: 'screen-off', t: 'Screen-off keeper',
-      on: ['soff_prof', 'wifi_keep', 'x_compact', 'soff_radio', 'soff_data', 'nr_off', 'drain_alert', 'hibernate', 'f2fs_gc', 'x_dexopt_auto'] },
+      on: ['soff_prof', 'wifi_keep', 'x_compact', 'soff_radio', 'soff_data', 'nr_off', 'drain_alert', 'wl_hunt', 'alarm_hunt', 'hibernate', 'f2fs_gc', 'x_dexopt_auto'] },
     { p: 'cpu_watch', n: 'cpu_watch', st: 'cpu_watch.state', k: 'cpu', t: 'CPU cap keeper', list: 1 },
     { p: 'rr_watch', n: 'rr_watch', st: 'rr_watch.state', k: 'refresh', t: 'Touch refresh rate keeper', on: ['rr_adapt', 'rr_app'], skAny: 1 },
     { p: 'heat_watch', n: 'heat_watch', st: 'heat_watch.state', k: 'heat', t: 'Heat guard', on: ['heat_guard'], sk: 'heat_guard' },
-    { p: 'bat_watch', n: 'bat_watch', st: 'bat_watch.state', k: 'battery', t: 'Battery keeper', on: ['chg_pause', 'bat_hist', 'temp_warn'], skAny: 1 },
+    { p: 'bat_watch', n: 'bat_watch', st: 'bat_watch.state', k: 'battery', t: 'Battery keeper', on: ['chg_pause', 'bat_hist', 'temp_warn', 'low_bat', 'night_saver'], skAny: 1 },
     { p: 'cache_keeper', n: 'cache_clean', st: '', k: 'cache', t: 'Cache clean keeper', on: ['x_cache_auto'], sk: 'x_cache_auto' },
     { p: 'bcal_watch', n: 'bcal_watch', st: 'bcal.state', k: 'calibration', t: 'Battery calibration' }
   ];
@@ -5142,10 +5346,12 @@ html[data-style="mono"],html[data-style="mono"] body{
           '<div class="l"><b>' + esc(name) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div>' + CK + '</div>';
       }
       var dsub = T.hasRoles() ? 'Accent taken from your wallpaper' : (T.hasMonet() ? 'The preset closest to your wallpaper color' : 'Wallpaper colors not found, staying black and white');
+      // HyperCool's own colour first, then Mono and Dynamic, then the plain colours
+      T.presets.forEach(function (p) { if (p.id === 'glacier') h += row(p.id, p.n, p.sub || '', p.sw || p.h); });
       h += row('mono', 'Mono', 'Black and white, the default', MONO_SW);
       h += row('dynamic', 'System (Dynamic)', dsub, 'linear-gradient(135deg,#1a73e8 0 34%,#d93025 34% 67%,#f9ab00 67%)');
       h += '<div class="apsep"></div>';
-      T.presets.forEach(function (p) { h += row(p.id, p.n, p.sub || '', p.sw || p.h); });
+      T.presets.forEach(function (p) { if (p.id !== 'glacier') h += row(p.id, p.n, p.sub || '', p.sw || p.h); });
       return h;
     }
     function wire() {

@@ -98,7 +98,7 @@ Everything is configured via WebUI and applied on the next boot. Only lightweigh
 - Background apps on little cores, prime core parking (Qualcomm)
 - CPU keeper: puts the caps back when the ROM undoes them
 - UI blur off and cooler charging
-- Heat guard (experimental): lower refresh rate and big-core limit while the battery is hot
+- Heat guard: lower refresh rate and big-core limit while the battery is hot; can also hold the busiest background apps, stop app optimizing on the charger and turn on Battery Saver with the screen off
 - Pause / bypass charging when hot, at a level or while gaming (charging switch, 0 mA current limit or charger input off; Qualcomm and MediaTek), battery temperature warning that names the busiest app
 - Game battery mode: Android Game Mode with a 60 FPS cap and lower render resolution for games
 
@@ -108,21 +108,22 @@ Everything is configured via WebUI and applied on the next boot. Only lightweigh
 - Screen-off: keep Wi-Fi on, Location / Bluetooth off, mobile data / NFC off (back on at screen-on)
 - 5G off (4G kept) during screen-off and / or while Heat guard cools the phone
 - Hibernate background apps a few minutes after the screen goes off (Protected, default and in-use apps are skipped), plus Hibernate apps now on Home
-- Screen-off drain check: drain per screen-off, alert when high, and the app that kept the phone awake
+- Screen-off drain check: drain per screen-off, time really asleep, alert when high, and the app that kept the phone awake
+- Wake lock hunter and alarm hunter: apps that keep the phone awake or wake it too often are held back
 - F2FS cleanup and app optimization (dex2oat) once a week with the screen off
-- Battery history: 48 h chart of level, temperature and screen-on / screen-off drain
+- Battery history: 48 h chart of level, temperature and screen-on / screen-off drain, hours at 40 / 45 °C, capacity measured from charges
 
 **Apps**
 - Keep important apps alive, restrict other user apps
-- Block apps in background, disable apps
+- Block apps in background (exact alarms too, if you want), disable apps, hibernate never-used apps
 
 **Battery drain (system)**
-- Cached app freezer, aggressive Doze, GMS Doze, App Standby
-- Wi-Fi / BT scanning off, limited background location, network standby saving
+- Cached app freezer, aggressive Doze, fewer alarms in Doze, GMS Doze, App Standby, Android background drain monitor, clean the not-optimized list
+- Wi-Fi / BT scanning off, Fast Pair scanning off, slower Bluetooth scans with the screen off, limited background location, network standby saving
 - Less stats, logging and telemetry; analytics, ad packages and Joyose off
 
 **Long battery**
-- Stronger Battery Saver with auto level, screen dimming, Smart Pixels
+- Stronger Battery Saver with auto level, night Battery Saver, staged low-battery mode, screen dimming, Smart Pixels
 - Refresh rate cap, adaptive refresh rate, lower rate for chosen apps, animation scale, lower screen resolution
 
 **Extras**

@@ -36,3 +36,23 @@ hc_soff_restore() {
   : > "$_sf" || return 1
   return 0
 }
+
+# hc_wlh_restore: wake locks the wake lock hunter took from apps (wlh.save: <pkg>|<WAKE_LOCK mode before>).
+# Only an app that still has "ignore" gets its mode back (a change you made meanwhile is kept);
+# what fails stays in the file for the next try.
+hc_wlh_restore() {
+  _wf=${1:-$HC_DATA/wlh.save}
+  [ -s "$_wf" ] || { rm -f "$_wf"; return 0; }
+  _wfail=""
+  while IFS='|' read -r _wp _wm <&3; do
+    case "$_wp" in ''|*[!A-Za-z0-9._]*) continue ;; esac
+    case "$_wm" in allow|ignore|deny|default|foreground) ;; *) _wm=default ;; esac
+    case "$(cmd appops get "$_wp" WAKE_LOCK </dev/null 2>/dev/null)" in
+      *ignore*) cmd appops set "$_wp" WAKE_LOCK "$_wm" </dev/null >/dev/null 2>&1 || _wfail="$_wfail$_wp|$_wm
+" ;;
+    esac
+  done 3< "$_wf"
+  if [ -n "$_wfail" ]; then printf '%s' "$_wfail" > "$_wf"; return 1; fi
+  rm -f "$_wf"
+  return 0
+}

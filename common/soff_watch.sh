@@ -11,7 +11,7 @@
 # and 5G off after a screen-off (NRS=1, NRMIN minutes: common/nr.sh, shared with Heat guard)
 # and the screen-off drain check (DRA=1: notification on high drain, the app that held wake locks the longest)
 # and F2FS garbage collection (GCF=1: screen off 10 min, once a week, battery under GCT-5 C; GCGB trigger in GB, GCTRIM=1 adds fstrim, GCT stop temperature: common/f2gc.sh)
-PCT=$1 GPU=$2 BST=$3 TCH=$4 CAP=${5:-0} PROF=${6:-1} WIFI=${7:-0} COMPACT=${8:-0} RADIO=${9:-0} RBT=${10:-0} RMIN=${11:-15} GCF=${12:-0} GCGB=${13:-4} GCTRIM=${14:-1} GCT=${15:-45} DXF=${16:-0} DXM=${17:-speed-profile} DATA=${18:-0} DMIN=${19:-10} DMOB=${20:-1} DNFC=${21:-1} DRA=${22:-0} HIB=${23:-0} NRS=${24:-0} NRMIN=${25:-5}
+PCT=$1 GPU=$2 BST=$3 TCH=$4 CAP=${5:-0} PROF=${6:-1} WIFI=${7:-0} COMPACT=${8:-0} RADIO=${9:-0} RBT=${10:-0} RMIN=${11:-15} GCF=${12:-0} GCGB=${13:-4} GCTRIM=${14:-1} GCT=${15:-45} DXF=${16:-0} DXM=${17:-speed-profile} DATA=${18:-0} DMIN=${19:-10} DMOB=${20:-1} DNFC=${21:-1} DRA=${22:-0} HIB=${23:-0} NRS=${24:-0} NRMIN=${25:-5} WLH=${26:-0} ALH=${27:-0}
 HC_DATA=/data/adb/hypercool
 MODDIR=/data/adb/modules/hypercool
 PIDF=$HC_DATA/soff_watch.pid
@@ -252,12 +252,20 @@ drain_note() {
   [ "$_dl1" -le "$_lv0" ] || return 0
   _dd=$((_lv0 - _dl1))
   _dh=$(awk -v s="$_dsec" 'BEGIN { printf "%.1f", s / 3600 }')
+  # share of the period the phone was really asleep: /proc/uptime counts suspend, the monotonic clock does not
+  _dsl=""
+  _su1=$(up_s); _sm1=$(mono_s)
+  case "${_su0:-x}.${_sm0:-x}.${_su1:-x}.${_sm1:-x}" in *[!0-9.]*) ;; *)
+    if [ $((_su1 - _su0)) -gt 0 ] && [ "$_sm1" -ge "$_sm0" ]; then
+      _dsl=$(( 100 - (_sm1 - _sm0) * 100 / (_su1 - _su0) )); [ "$_dsl" -ge 0 ] || _dsl=0; _dsl="; asleep ${_dsl}%"
+    fi ;;
+  esac
   if [ "$_dd" -gt 0 ]; then
     _dr=$(awk -v d="$_dd" -v s="$_dsec" 'BEGIN { printf "%.2f", d * 3600 / s }')
-    klog drain "Screen-off drain ${_dr}%/h" "${_dh} h screen off: ${_lv0}% to ${_dl1}% (${_dd}% lost)"
+    klog drain "Screen-off drain ${_dr}%/h" "${_dh} h screen off: ${_lv0}% to ${_dl1}% (${_dd}% lost)$_dsl"
   else
     _dr=$(awk -v s="$_dsec" 'BEGIN { printf "%.2f", 3600 / s }')
-    klog drain "Screen-off drain <${_dr}%/h" "${_dh} h screen off: still ${_dl1}% (less than 1% lost)"
+    klog drain "Screen-off drain <${_dr}%/h" "${_dh} h screen off: still ${_dl1}% (less than 1% lost)$_dsl"
   fi
   _dok=1
 }
@@ -283,6 +291,122 @@ hib_stop() {
   _hj=""
 }
 # minutes to wait after the screen goes off (2-60, default 5)
+# ---------------------------------------------------------------- wake lock hunter (WLH=1)
+# With the screen off for wl_hunt_min minutes (10) and not charging: a user app holding a partial wake lock
+# for that long loses WAKE_LOCK (app-op ignore) and is made idle, until the screen turns on (wlh.save,
+# given back by hc_wlh_restore). Looked at only while the phone is awake anyway, at most every 10 min.
+# Never: protected / default / bound / essential apps (protected.list), apps playing audio, during a call.
+WLSAVE=$HC_DATA/wlh.save
+WLEVERY=${HC_WLEVERY:-600}
+_wlnext=0; _wlcnt=0; _wllast=""
+prot() { grep -qxF "$1" "$HC_DATA/protected.list" 2>/dev/null; }
+# "<uid> <seconds>" of partial wake locks held now; the app in the WorkSource counts when there is one
+wl_held() {
+  dumpsys power </dev/null 2>/dev/null | tr -d '\r' | awk '
+    /PARTIAL_WAKE_LOCK/ && /ACQ=-/ {
+      a = $0; sub(/.*ACQ=-/, "", a); sub(/[ ].*/, "", a); t = 0
+      while (match(a, /^[0-9]+(ms|d|h|m|s)/)) {
+        v = substr(a, 1, RLENGTH); a = substr(a, RLENGTH + 1); n = v + 0
+        if (v ~ /ms$/) n = 0; else if (v ~ /d$/) n *= 86400; else if (v ~ /h$/) n *= 3600; else if (v ~ /m$/) n *= 60
+        t += n }
+      u = ""
+      if (match($0, /ws=WorkSource\{[0-9]+/)) { u = substr($0, RSTART + 14, RLENGTH - 14) }
+      if (u == "" && match($0, /uid=[0-9]+/)) { u = substr($0, RSTART + 4, RLENGTH - 4) }
+      if (u != "" && t > T[u]) T[u] = t }
+    END { for (u in T) print u, T[u] }'
+}
+wl_hunt() {
+  _wmin=$(cfgv wl_hunt_min 10); case "$_wmin" in ''|*[!0-9]*) _wmin=10 ;; esac
+  # a call (proximity screen-off) or no readable call state: leave everything alone
+  _wcs=$(dumpsys telephony.registry </dev/null 2>/dev/null | grep 'mCallState=')
+  [ -n "$_wcs" ] && printf '%s\n' "$_wcs" | grep -qvE 'mCallState=0([^0-9]|$)' && return 0
+  _wcand=$(wl_held | awk -v m="$((_wmin * 60))" '$1 % 100000 >= 10000 && $2 >= m')
+  [ -n "$_wcand" ] || return 0
+  _waud=" $(dumpsys audio </dev/null 2>/dev/null | grep 'state:started' | sed -n 's#.*u/pid:\([0-9]*\)/.*#\1#p' | sort -u | tr '\n' ' ') "
+  _wpk=$(cmd package list packages -U -3 </dev/null 2>/dev/null | tr -d '\r')
+  printf '%s\n' "$_wcand" | while read -r _wu _ws; do
+    case "$_waud" in *" $_wu "*) continue ;; esac
+    # a foreground service (notification: workout tracking, navigation, a download you started) is left alone
+    case "$(cmd activity get-uid-state "$_wu" </dev/null 2>/dev/null)" in [0-5]|[0-5]" "*|*FOREGROUND_SERVICE*|*TOP*|*PERSISTENT*) continue ;; esac
+    # every user app of that uid (shared uids): all of them must be fair game
+    _wps=$(printf '%s\n' "$_wpk" | sed -n "s/^package:\([A-Za-z0-9._]*\) uid:$_wu\$/\1/p")
+    [ -n "$_wps" ] || continue
+    _wok=1; for _wp in $_wps; do prot "$_wp" && _wok=0; done
+    [ "$_wok" = 1 ] || continue
+    for _wp in $_wps; do
+      grep -q "^$_wp|" "$WLSAVE" 2>/dev/null && continue
+      _wcur=$(cmd appops get "$_wp" WAKE_LOCK </dev/null 2>/dev/null)
+      case "$_wcur" in *ignore*|*deny*) continue ;; esac
+      _wm=$(echo "$_wcur" | sed -n 's/.*: *\([a-z][a-z]*\).*/\1/p' | head -n 1)
+      case "$_wm" in allow|default|foreground) ;; *) _wm=default ;; esac
+      # recorded first: a keeper killed now is put back at boot / Revert / uninstall
+      echo "$_wp|$_wm" >> "$WLSAVE"
+      if cmd appops set "$_wp" WAKE_LOCK ignore </dev/null >/dev/null 2>&1; then
+        am make-uid-idle "$_wp" </dev/null >/dev/null 2>&1
+        klog drain "Wake lock stopped" "$_wp held the phone awake $((_ws / 60)) min with the screen off; allowed again at screen-on"
+      else
+        sed -i "/^$_wp|/d" "$WLSAVE" 2>/dev/null
+      fi
+    done
+  done
+}
+wl_back() { [ -s "$WLSAVE" ] || return 0; [ "$HC_SOFF_LIB_OK" = 1 ] && hc_wlh_restore "$WLSAVE"; }
+
+# ---------------------------------------------------------------- alarm hunter (ALH=1)
+# At a screen-off, at most every 6 h: wake-up alarm counts per app since the last look (dumpsys alarm,
+# "<uid>:<pkg> ... N wakeups"). A user app at alarm_hunt_rate (30) or more per hour goes to the rare bucket
+# (40); opening it brings it back (Android raises the bucket on use). Recorded in rom.bak (alarm_hunt|rbucket),
+# so switching the feature off, Revert and uninstall put the old bucket back.
+ALPREV=$HC_DATA/alarm.prev
+ALEVERY=${HC_ALEVERY:-21600}
+alarm_counts() {
+  dumpsys alarm </dev/null 2>/dev/null | tr -d '\r' | awk '
+    /^ *(u[0-9]+a[0-9]+|[0-9]+):[A-Za-z0-9._]+ .* [0-9]+ wakeups/ {
+      p = $1; sub(/^[^:]*:/, "", p); w = $0; sub(/ wakeups.*/, "", w); sub(/.* /, "", w)
+      if (w + 0 > W[p]) W[p] = w + 0 }
+    END { for (p in W) print p, W[p] }'
+}
+alarm_hunt() {
+  _an=$(date +%s)
+  _at=$(sed -n 's/^#t=//p' "$ALPREV" 2>/dev/null)
+  _ab=$(sed -n 's/^#b=//p' "$ALPREV" 2>/dev/null)
+  case "$_at" in ''|*[!0-9]*) _at=0 ;; esac
+  [ $((_an - _at)) -ge "$ALEVERY" ] || return 0
+  _abid=$( { tr -cd '0-9a-f-' < /proc/sys/kernel/random/boot_id; } 2>/dev/null )
+  alarm_counts > "$ALPREV.new"
+  _ar=$(cfgv alarm_hunt_rate 30); case "$_ar" in ''|*[!0-9]*) _ar=30 ;; esac
+  _adt=$((_an - _at))
+  # counters start again at a restart: compare only within the same boot, between 1 h and 2 days apart
+  if [ -s "$ALPREV" ] && [ "$_ab" = "$_abid" ] && [ "$_adt" -ge 3600 ] && [ "$_adt" -le 172800 ]; then
+    _a3=" $(pm list packages -3 </dev/null 2>/dev/null | sed -n 's/^package://p' | tr '\n' ' ') "
+    while read -r _ap _aw; do
+      case "$_a3" in *" $_ap "*) ;; *) continue ;; esac
+      # alarm clocks, calendars and reminders wake the phone on purpose
+      case "$_ap" in *clock*|*alarm*|*calendar*|*reminder*|*todo*|*task*) continue ;; esac
+      prot "$_ap" && continue
+      _aw0=$(awk -v p="$_ap" '$1 == p { print $2; exit }' "$ALPREV")
+      case "$_aw0" in ''|*[!0-9]*) continue ;; esac
+      [ "$_aw" -ge "$_aw0" ] || continue
+      _arate=$(( (_aw - _aw0) * 3600 / _adt ))
+      [ "$_arate" -ge "$_ar" ] || continue
+      _ab0=$(am get-standby-bucket "$_ap" </dev/null 2>/dev/null | tr -dc '0-9')
+      case "$_ab0" in 5|10|20|30) ;; *) continue ;; esac
+      if am set-standby-bucket "$_ap" rare </dev/null >/dev/null 2>&1; then
+        grep -q "^alarm_hunt|rbucket|-|$_ap|" "$HC_DATA/backup/rom.bak" 2>/dev/null ||
+          echo "alarm_hunt|rbucket|-|$_ap|$_ab0" >> "$HC_DATA/backup/rom.bak"
+        klog drain "Alarm-heavy app slowed" "$_ap woke the phone about $_arate times an hour: rare bucket until you open it"
+      fi
+    done < "$ALPREV.new"
+  fi
+  { echo "#t=$_an"; echo "#b=$_abid"; cat "$ALPREV.new"; } > "$ALPREV" 2>/dev/null
+  rm -f "$ALPREV.new"
+}
+
+# ---------------------------------------------------------------- asleep share of a screen-off period
+mono_s() { { grep -m 1 '^now at ' /proc/timer_list; } 2>/dev/null | sed -n 's/^now at \([0-9]*\)[0-9]\{9\} nsecs.*/\1/p'; }
+up_s() { cut -d. -f1 /proc/uptime 2>/dev/null; }
+_su0=""; _sm0=""; _alj=""
+
 hib_min() {
   _hm=$(cfgv hibernate_min 5); case "$_hm" in ''|*[!0-9]*) _hm=5 ;; esac
   [ "$_hm" -lt 2 ] && _hm=2; [ "$_hm" -gt 60 ] && _hm=60
@@ -371,7 +495,7 @@ restore() {
   fi
 }
 
-trap 'jobs_stop; restore; radio_restore; data_restore; nr_back; ev_stop; rm -f "$PIDF"; exit 0' TERM INT HUP
+trap 'jobs_stop; restore; radio_restore; data_restore; nr_back; wl_back; ev_stop; rm -f "$PIDF"; exit 0' TERM INT HUP
 # values left by a keeper that was killed while the screen was off
 restore
 radio_restore
@@ -401,7 +525,7 @@ feed_now() {
 note() {
   [ -n "$1" ] && { _scr=$1; _since=$(date '+%H:%M:%S'); }
   feed_now; _fd=$_fn
-  echo "screen=$_scr since=$_since changed=$(grep -c . "$SAVE") offs=$_offs feed=$_fd$([ "$SCR_BLBAD" = 1 ] && echo " backlight=ignored")${_al:+ last_off_caps=$_al}$([ "$WIFI" = 1 ] && echo " wifi_on=$_wcnt${_wlast:+ wifi_last=$_wlast}${_wpause:+ wifi_pauses=$_wpause}")$([ "$RADIO" = 1 ] && echo " radio_off=$_rcnt${_rlast:+ radio_last=$_rlast}")$([ "$DATA" = 1 ] && echo " data_off=$_dcnt${_dlast:+ data_last=$_dlast}")$([ "$GCF" = 1 ] && echo " gc_runs=$_gcnt${_glast:+ gc_last=$_glast}")$([ "$DXF" = 1 ] && echo " dex_runs=$_xcnt${_xlast:+ dex_last=$_xlast}")$([ "$HIB" = 1 ] && echo " hib_runs=$_hcnt${_hlast:+ hib_last=$_hlast}")$([ "$NRS" = 1 ] && echo " nr_off=$_ncnt${_nlast:+ nr_last=$_nlast}") put_back=$_bok${_blast:+ put_back_last=$_blast}" > "$STATE"
+  echo "screen=$_scr since=$_since changed=$(grep -c . "$SAVE") offs=$_offs feed=$_fd$([ "$SCR_BLBAD" = 1 ] && echo " backlight=ignored")${_al:+ last_off_caps=$_al}$([ "$WIFI" = 1 ] && echo " wifi_on=$_wcnt${_wlast:+ wifi_last=$_wlast}${_wpause:+ wifi_pauses=$_wpause}")$([ "$RADIO" = 1 ] && echo " radio_off=$_rcnt${_rlast:+ radio_last=$_rlast}")$([ "$DATA" = 1 ] && echo " data_off=$_dcnt${_dlast:+ data_last=$_dlast}")$([ "$GCF" = 1 ] && echo " gc_runs=$_gcnt${_glast:+ gc_last=$_glast}")$([ "$DXF" = 1 ] && echo " dex_runs=$_xcnt${_xlast:+ dex_last=$_xlast}")$([ "$HIB" = 1 ] && echo " hib_runs=$_hcnt${_hlast:+ hib_last=$_hlast}")$([ "$NRS" = 1 ] && echo " nr_off=$_ncnt${_nlast:+ nr_last=$_nlast}")$([ "$WLH" = 1 ] && echo " wl_hunts=$_wlcnt${_wllast:+ wl_last=$_wllast}") put_back=$_bok${_blast:+ put_back_last=$_blast}" > "$STATE"
 }
 note on
 while :; do
@@ -420,6 +544,10 @@ while :; do
       [ "$RADIO" = 1 ] && { _rsince=$(date +%s); _rdone=0; _rtries=0; _rnext=$((_rsince + RDELAY)); }
       [ "$DATA" = 1 ] && { _dnext=$(( $(date +%s) + DDELAY )); _ddone=0; _dtries=0; _dseen=0; }
       [ "$NRS" = 1 ] && { _nnext=$(( $(date +%s) + NDELAY )); _ndone=0; }
+      if [ "$WLH" = 1 ]; then _wlm=$(cfgv wl_hunt_min 10); case "$_wlm" in ''|*[!0-9]*) _wlm=10 ;; esac; _wlnext=$(( $(date +%s) + ${HC_WLDELAY:-$((_wlm * 60))} )); fi
+      # one look at a time (a quick off / on / off must not start a second one)
+      if [ "$ALH" = 1 ] && ! { [ -n "$_alj" ] && kill -0 "$_alj" 2>/dev/null; }; then alarm_hunt >/dev/null 2>&1 & _alj=$!; fi
+      [ "$DRA" = 1 ] && { _su0=$(up_s); _sm0=$(mono_s); }
       [ "$GCF" = 1 ] && { _gnext=$(( $(date +%s) + GCDELAY )); _gdone=0; _gtries=0; }
       [ "$DXF" = 1 ] && { _xnext=$(( $(date +%s) + DXDELAY )); _xdone=0; _xtries=0; }
       [ "$HIB" = 1 ] && { _hmin=$(hib_min); _hnext=$(( $(date +%s) + ${HC_HDELAY:-$((_hmin * 60))} )); _hdone=0; }
@@ -453,6 +581,18 @@ while :; do
       else
         _ew=$((CDELAY - _cel))
       fi
+    fi
+    if [ "$WLH" = 1 ]; then
+      _wlk=$(date +%s)
+      if [ "$_wlk" -ge "$_wlnext" ]; then
+        _wlnext=$((_wlk + WLEVERY))
+        if ! bat_chg; then
+          _wlb=$(lines "$WLSAVE"); wl_hunt
+          [ "$(lines "$WLSAVE")" -gt "$_wlb" ] && { _wlcnt=$((_wlcnt + 1)); _wllast=$(date '+%H:%M:%S'); note ""; }
+        fi
+      fi
+      _wlw=$((_wlnext - _wlk)); [ "$_wlw" -lt 1 ] && _wlw=1
+      [ "$_wlw" -lt "$_ew" ] && _ew=$_wlw
     fi
     if [ "$HIB" = 1 ] && [ "$_hdone" = 0 ]; then
       _hkn=$(date +%s)
@@ -595,6 +735,7 @@ while :; do
       radio_restore
       data_restore
       _ndone=1; nr_back
+      wl_back
       note on
       # one line per screen-off period, and only when something was switched (no line for a plain on/off)
       _kl=$((_rb + _rrb + _drb))
@@ -631,6 +772,7 @@ restore
 radio_restore
 data_restore
 nr_back
+wl_back
 ev_stop
 rm -f "$PIDF"
 kstop screen-off "${_why:-stopped}, values put back"

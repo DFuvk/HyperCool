@@ -11,6 +11,7 @@ mkdir -p "$HC_DATA" 2>/dev/null
 [ -f "$MD/common/restore.sh" ] && cp -f "$MD/common/restore.sh" "$HC_DATA/restore.sh" 2>/dev/null
 [ -f "$MD/common/radio.sh" ] && cp -f "$MD/common/radio.sh" "$HC_DATA/radio.sh" 2>/dev/null
 [ -f "$MD/common/nr.sh" ] && cp -f "$MD/common/nr.sh" "$HC_DATA/nr.sh" 2>/dev/null
+[ -f "$MD/common/saver.sh" ] && cp -f "$MD/common/saver.sh" "$HC_DATA/saver.sh" 2>/dev/null
 [ -f "$MD/common/soff_restore.sh" ] && cp -f "$MD/common/soff_restore.sh" "$HC_DATA/soff_restore.sh" 2>/dev/null
 [ -f "$MD/common/heat_watch.sh" ] && cp -f "$MD/common/heat_watch.sh" "$HC_DATA/heat_watch.sh" 2>/dev/null
 [ -f "$MD/common/rr_watch.sh" ] && cp -f "$MD/common/rr_watch.sh" "$HC_DATA/rr_watch.sh" 2>/dev/null
@@ -65,7 +66,7 @@ _hp=$(cat "$HC_DATA/heat_watch.pid" 2>/dev/null)
 case "$_hp" in ''|*[!0-9]*) ;; *) grep -q heat_watch "/proc/$_hp/cmdline" 2>/dev/null && kill "$_hp" 2>/dev/null
   _i=0; while [ "$_i" -lt 5 ] && [ -d "/proc/$_hp" ]; do sleep 1; _i=$((_i + 1)); done
   [ -d "/proc/$_hp" ] && grep -q heat_watch "/proc/$_hp/cmdline" 2>/dev/null && kill -9 "$_hp" 2>/dev/null ;; esac
-[ -s "$HC_DATA/heat.save" ] && [ -f "$HC_DATA/heat_watch.sh" ] && env HC_DATA="$HC_DATA" sh "$HC_DATA/heat_watch.sh" restore </dev/null >/dev/null 2>&1
+{ [ -s "$HC_DATA/heat.save" ] || [ -s "$HC_DATA/heat_bg.save" ]; } && [ -f "$HC_DATA/heat_watch.sh" ] && env HC_DATA="$HC_DATA" sh "$HC_DATA/heat_watch.sh" restore </dev/null >/dev/null 2>&1
 rm -f "$HC_DATA/heat_watch.pid" "$HC_DATA/heat.rr" "$HC_DATA/wk.base" "$HC_DATA/wk.apps" "$HC_DATA/wk.off" "$HC_DATA"/wk.chk.* "$HC_DATA/hibernate.state" "$HC_DATA"/hib.pk* "$HC_DATA/hib.lock"
 # stop the screen-off profile keeper (it writes the saved values back when it stops)
 _sp=$(cat "$HC_DATA/soff_watch.pid" 2>/dev/null)
@@ -82,6 +83,7 @@ if [ -f "$_SLIB" ]; then
   # shellcheck source=/dev/null
   . "$_SLIB"
   [ -s "$HC_DATA/soff_watch.save" ] && hc_soff_restore "$HC_DATA/soff_watch.save"
+  [ -s "$HC_DATA/wlh.save" ] && hc_wlh_restore "$HC_DATA/wlh.save"
 fi
 # Location / Bluetooth and mobile data / NFC the keeper switched off
 _RLIB=$HC_DATA/radio.sh
