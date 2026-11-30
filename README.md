@@ -74,6 +74,47 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 - Battery check, battery history, idle drain, top battery use, wake sources, CPU use now, battery calibration
 - Bug report in one tap
 
+## Screenshots
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/v2.5.0/home.jpg" alt="Home" width="200" /><br />
+      <b>Home</b>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/v2.5.0/quick-presets.jpg" alt="Quick presets" width="200" /><br />
+      <b>Quick presets</b>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/v2.5.0/heat-charging.jpg" alt="Heat and charging" width="200" /><br />
+      <b>Heat and charging</b>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/v2.5.0/cpu-gpu.jpg" alt="CPU and GPU limits" width="200" /><br />
+      <b>CPU and GPU</b>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/v2.5.0/battery-health.jpg" alt="Battery health" width="200" /><br />
+      <b>Battery health</b>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/v2.5.0/storage-cache.jpg" alt="Storage and app cache" width="200" /><br />
+      <b>Storage and app cache</b>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/v2.5.0/app-cache.jpg" alt="App cache and optimize apps" width="200" /><br />
+      <b>App cache</b>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/v2.5.0/apps.jpg" alt="Protected and blocked apps" width="200" /><br />
+      <b>Apps</b>
+    </td>
+  </tr>
+</table>
+
 ## Requirements
 - Android 11+
 - KernelSU, KernelSU Next or APatch (Magisk: open the WebUI with MMRL or KsuWebUI)
