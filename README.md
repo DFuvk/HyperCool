@@ -15,7 +15,7 @@ Focused on battery life, not peak performance.
 </p>
 
 <p align="center">
-  <img src="docs/hypercool-showcase.jpg" alt="HyperCool showcase: cooler phone, longer battery" width="620" />
+  <img src="docs/hypercool-showcase.gif" alt="HyperCool showcase: cooler phone, longer battery" width="100%" />
 </p>
 
 Everything is configured via WebUI and applied on the next boot. Only lightweight keepers run in the background, and only when enabled.
