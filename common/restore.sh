@@ -63,11 +63,22 @@ _hc_undo() {
         *) _sb=active ;;
       esac
       am set-standby-bucket "$3" "$_sb" </dev/null >/dev/null 2>&1 ;;
+    rbucket)
+      # alarm hunter: only while the app is still in rare (40); opened since = Android set its bucket itself
+      [ "$(am get-standby-bucket "$3" </dev/null 2>/dev/null | tr -dc '0-9')" = 40 ] || return 0
+      case "$4" in 10|20|30) _sb=$4 ;; *) _sb=active ;; esac
+      am set-standby-bucket "$3" "$_sb" </dev/null >/dev/null 2>&1 ;;
     wm)
       # screen size / density before HyperCool (none = no override)
       case "$3" in
         size) if [ "$4" = none ]; then wm size reset </dev/null >/dev/null 2>&1; else wm size "$4" </dev/null >/dev/null 2>&1; fi ;;
         density) if [ "$4" = none ]; then wm density reset </dev/null >/dev/null 2>&1; else wm density "$4" </dev/null >/dev/null 2>&1; fi ;;
+        *) return 0 ;;
+      esac ;;
+    hib)
+      # app hibernation set by HyperCool (app_hib): wake the app again; already awake = nothing to do
+      case "$(cmd app_hibernation get-state "$3" </dev/null 2>/dev/null)" in
+        *true*) cmd app_hibernation set-state "$3" false </dev/null >/dev/null 2>&1 ;;
         *) return 0 ;;
       esac ;;
     inactive)
@@ -83,7 +94,7 @@ _hc_undo() {
 # "pm path" is empty for every package, and dropping records then would lose
 # the ROM originals without a trace. In that case fail (keep the record).
 _hc_pkg_gone() {
-  case "$1" in pkg|appop|bucket|inactive|wl|uwl|syswl) ;; *) return 1 ;; esac
+  case "$1" in pkg|appop|bucket|rbucket|inactive|wl|uwl|syswl|hib) ;; *) return 1 ;; esac
   [ -n "$(pm path android </dev/null 2>/dev/null)" ] || return 1
   # a "pkg" record can also be a component (package/full.class.Name, x_gms_freeze):
   # "pm path" only answers for packages, so ask for the host package of the component
@@ -134,8 +145,8 @@ _hc_wait_boot() {
 # rate, which would land on top of the stock value restored below
 _hc_stop_rr() {
   _rq=$(cat "$HC_DATA/rr_watch.pid" 2>/dev/null)
-  case "$_rq" in ''|*[!0-9]*) return 0 ;; esac
-  grep -q rr_watch "/proc/$_rq/cmdline" 2>/dev/null || return 0
+  case "$_rq" in ''|*[!0-9]*) _hc_rr_app; return ;; esac
+  grep -q rr_watch "/proc/$_rq/cmdline" 2>/dev/null || { _hc_rr_app; return; }
   kill "$_rq" 2>/dev/null
   _i=0; while [ "$_i" -lt 5 ] && [ -d "/proc/$_rq" ]; do sleep 1; _i=$((_i + 1)); done
   # do not let a keeper that ignored TERM write its active rate after the stock value is restored.
@@ -151,6 +162,15 @@ _hc_stop_rr() {
   fi
   [ -d "/proc/$_rq" ] && return 1
   rm -f "$HC_DATA/rr_watch.pid"
+  _hc_rr_app
+}
+# ROM rates left by an app-only keeper ("Lower rate for chosen apps") that was killed
+_hc_rr_app() {
+  [ -s "$HC_DATA/rr_app.save" ] || return 0
+  for _rl in "$HC_DATA/rr_watch.sh" "${MODDIR:-/data/adb/modules/hypercool}/common/rr_watch.sh"; do
+    [ -f "$_rl" ] && { HC_DATA_RR=$HC_DATA sh "$_rl" restore </dev/null >/dev/null 2>&1; break; }
+  done
+  [ -s "$HC_DATA/rr_app.save" ] && return 1
   return 0
 }
 
@@ -174,13 +194,48 @@ _hc_stop_soff() {
 # Heat guard limits left by a keeper that is gone. A running keeper keeps them (it puts them back
 # itself when the battery cools down or when it stops), so only leftovers are handled here.
 _hc_heat() {
-  [ -s "$HC_DATA/heat.save" ] || { rm -f "$HC_DATA/heat.rr"; return 0; }
+  { [ -s "$HC_DATA/heat.save" ] || [ -s "$HC_DATA/heat_bg.save" ]; } || { rm -f "$HC_DATA/heat.rr"; return 0; }
   _hq=$(cat "$HC_DATA/heat_watch.pid" 2>/dev/null)
   case "$_hq" in ''|*[!0-9]*) ;; *) grep -q heat_watch "/proc/$_hq/cmdline" 2>/dev/null && return 0 ;; esac
   for _hl in "$HC_DATA/heat_watch.sh" "${MODDIR:-/data/adb/modules/hypercool}/common/heat_watch.sh"; do
     [ -f "$_hl" ] && { HC_DATA=$HC_DATA sh "$_hl" restore </dev/null >/dev/null 2>&1; break; }
   done
-  [ -s "$HC_DATA/heat.save" ] && return 1
+  { [ -s "$HC_DATA/heat.save" ] || [ -s "$HC_DATA/heat_bg.save" ]; } && return 1
+  return 0
+}
+# Data Saver and app buckets of the low-battery mode left by a battery keeper that is gone
+hc_low_release() {
+  [ -s "$HC_DATA/low.save" ] || return 0
+  _bq=$(cat "$HC_DATA/bat_watch.pid" 2>/dev/null)
+  case "$_bq" in ''|*[!0-9]*) ;; *) grep -q bat_watch "/proc/$_bq/cmdline" 2>/dev/null && return 0 ;; esac
+  for _sl in "$HC_DATA/saver.sh" "${MODDIR:-/data/adb/modules/hypercool}/common/saver.sh"; do
+    # shellcheck source=/dev/null
+    [ -f "$_sl" ] && { . "$_sl"; low_release; return $?; }
+  done
+  return 1
+}
+# Battery Saver that HyperCool turned on (night saver, low-battery mode, Heat guard): off again
+_hc_saver() {
+  { [ -f "$HC_DATA/saver.own" ] || ls "$HC_DATA"/saver.want.* >/dev/null 2>&1; } || return 0
+  for _sl in "$HC_DATA/saver.sh" "${MODDIR:-/data/adb/modules/hypercool}/common/saver.sh"; do
+    # shellcheck source=/dev/null
+    [ -f "$_sl" ] && { . "$_sl"; saver_reset; break; }
+  done
+  return 0
+}
+
+# 5G switched off by the screen-off keeper or Heat guard that did not stop cleanly
+_hc_nr() {
+  [ -s "$HC_DATA/nr.save" ] || return 0
+  for _nl in "$HC_DATA/nr.sh" "${MODDIR:-/data/adb/modules/hypercool}/common/nr.sh"; do
+    [ -f "$_nl" ] || continue
+    # shellcheck source=/dev/null
+    . "$_nl"
+    rm -f "$HC_DATA"/nr.want.* "$HC_DATA/nr.applied"
+    nr_sync
+    break
+  done
+  [ -s "$HC_DATA/nr.save" ] && return 1
   return 0
 }
 
@@ -194,6 +249,11 @@ _hc_soff_lib() {
 
 # Restore CPU/GPU/boost values saved by the screen-off keeper; keep records that still fail.
 _hc_soff() {
+  # wake locks the wake lock hunter took (it gives them back at screen-on; this is for a killed keeper)
+  if [ -s "$HC_DATA/wlh.save" ]; then
+    # shellcheck source=/dev/null
+    _wlib=$(_hc_soff_lib) && { . "$_wlib"; hc_wlh_restore "$HC_DATA/wlh.save" || return 1; }
+  fi
   [ -s "$HC_DATA/soff_watch.save" ] || return 0
   _lib=$(_hc_soff_lib) || {
     echo "Screen-off records kept: soff_restore.sh is missing" >&2
@@ -271,7 +331,7 @@ _hc_radios_fallback() {
   _fb_rc=0
   if [ -s "$HC_DATA/soff_radio.save" ]; then
     _fb_fail=""
-    while IFS='|' read -r _fk _fv; do
+    while IFS='|' read -r _fk _fv <&3; do
       case "$_fk" in
         loc)
           _fl=$(_hc_fb_loc_now)
@@ -312,7 +372,7 @@ _hc_radios_fallback() {
         *) _fb_fail="${_fb_fail}$_fk|$_fv
 " ;;
       esac
-    done < "$HC_DATA/soff_radio.save"
+    done 3< "$HC_DATA/soff_radio.save"
     if [ -n "$_fb_fail" ]; then
       printf '%s' "$_fb_fail" > "$HC_DATA/soff_radio.save" || _fb_rc=1
     else
@@ -322,7 +382,7 @@ _hc_radios_fallback() {
   fi
   if [ -s "$HC_DATA/soff_data.save" ]; then
     _fb_fail=""
-    while IFS='|' read -r _fk _fv; do
+    while IFS='|' read -r _fk _fv <&3; do
       case "$_fk" in
         data)
           _fd=$(_hc_fb_data_now)
@@ -340,7 +400,7 @@ _hc_radios_fallback() {
         *) _fb_fail="${_fb_fail}$_fk|$_fv
 " ;;
       esac
-    done < "$HC_DATA/soff_data.save"
+    done 3< "$HC_DATA/soff_data.save"
     if [ -n "$_fb_fail" ]; then
       printf '%s' "$_fb_fail" > "$HC_DATA/soff_data.save" || _fb_rc=1
     else
@@ -404,6 +464,8 @@ hc_batp_release() {
     [ -n "$_brn" ] && [ -e "$_brn" ] || continue
     # a charge current limit the ROM (or a reboot) has set again is not ours any more
     [ "$_brk" = limit ] && [ "$(cat "$_brn" 2>/dev/null)" != "$_brw" ] && continue
+    # the mtbf current regulation: 0 (no limit) is always the normal value
+    [ "$_brk" = reg ] && _brb=0
     chmod u+w "$_brn" 2>/dev/null
     { echo "$_brb" > "$_brn"; } 2>/dev/null || _brl="$_brl$_brn|$_brb|$_brw
 "
@@ -451,6 +513,11 @@ _hc_main() {
     _hc_radios || _rc=1
     # refresh rate / CPU limits of a Heat guard keeper that did not stop cleanly
     _hc_heat || _rc=1
+    # 5G of both keepers (after they are stopped)
+    _hc_nr || _rc=1
+    # Battery Saver turned on by HyperCool, and what the low-battery mode changed
+    _hc_saver
+    hc_low_release || _rc=1
     # charging paused by a battery keeper that did not stop cleanly
     hc_batp_release || _rc=1
     # Game battery mode: Android keeps game modes across reboots, so they are put back here

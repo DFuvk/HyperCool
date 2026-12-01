@@ -496,7 +496,14 @@ f_gpu_idle() {
   wn "$_k/throttling" "$_th"
   [ "$_t" -gt 0 ] && wn "$_k/idle_timer" "$_t"
   if [ "$_t" -gt 0 ]; then _td="idle_timer ${_t}ms"; else _td="idle_timer stock"; fi
-  fin gpu_idle "$_td, GPU thermal throttling $([ "$_th" = 1 ] && echo ON || echo OFF)"
+  # after idle the GPU starts at its lowest allowed level (min_pwrlevel) and steps up from there
+  _dpl=""
+  _mpl=$(rd "$_k/min_pwrlevel")
+  [ "$(cfg gpu_idle_low 1)" = 0 ] && _mpl=x
+  case "$_mpl" in ''|*[!0-9]*) ;; *)
+    [ -f "$_k/default_pwrlevel" ] && [ "$(rd "$_k/default_pwrlevel")" != "$_mpl" ] && wn "$_k/default_pwrlevel" "$_mpl" && _dpl=", starts at level $_mpl" ;;
+  esac
+  fin gpu_idle "$_td, GPU thermal throttling $([ "$_th" = 1 ] && echo ON || echo OFF)$_dpl"
 }
 
 f_walt_tune() {
@@ -603,7 +610,7 @@ f_bg_cpuset() {
   if [ "$(cfg bg_daemons 1)" = 1 ] && [ -f /dev/cpuset/background/tasks ]; then
     for _pid in $(ps -Ao pid,args 2>/dev/null | awk 'NR > 1 { a = $2; sub(/.*\//, "", a)
         if (a ~ /^(logd|statsd|traced|traced_probes|tombstoned|diag-router|diag_mdlog|ipacm-diag|subsystem_ramdump|mobile_log_d|connsyslogger|mdlogger)$/ ||
-            a ~ /^emdlogger[0-9]*$/ || a ~ /hardware\.(atrace|health|memtrack|usb)([@.-]|$)/ ||
+            a ~ /^emdlogger[0-9]*$/ || a ~ /hardware\.(atrace|memtrack|usb)([@.-]|$)/ ||
             a ~ /^\[(f2fs_gc|kgsl_low_prio)/) print $1 }'); do
       _mv=0
       for _t in /proc/"$_pid"/task/*; do
@@ -641,6 +648,9 @@ hc_dt_u32() {
 
 # Charge current limit through the charger thermal level (battery/charge_control_limit)
 f_charge_cool() {
+  # charge_cool.level: the level the battery keeper holds while charging (mi_thermald and the end of a
+  # charging pause can set a looser one)
+  rm -f "$HC_DATA/charge_cool.level"
   _ma=$(num charge_cool 0)
   case "$_ma" in 1) _ma=3000 ;; 2) _ma=2000 ;; 3) _ma=1500 ;; esac
   [ "$_ma" = 0 ] && { st charge_cool off; return; }
@@ -712,7 +722,8 @@ f_charge_cool() {
     st charge_cool failed "level $_lv written but reads $_rb (overridden by mi_thermald)"
     return
   fi
-  fin charge_cool "thermal level $_lv/$_mx${_lua:+ = $((_lua / 1000)) mA} ($_how); mi_thermald may set a stricter level when hot"
+  echo "$_lv" > "$HC_DATA/charge_cool.level"
+  fin charge_cool "thermal level $_lv/$_mx${_lua:+ = $((_lua / 1000)) mA} ($_how), held by the battery keeper while charging; mi_thermald may set a stricter level when hot"
 }
 
 # drop a Doze whitelist entry recorded by <feature> (older builds of the screen-off profile),
@@ -751,6 +762,7 @@ f_soff_prof() {
     # shellcheck source=/dev/null
     . "$_slib"
     [ -s "$HC_DATA/soff_watch.save" ] && hc_soff_restore "$HC_DATA/soff_watch.save"
+    [ -s "$HC_DATA/wlh.save" ] && hc_wlh_restore "$HC_DATA/wlh.save"
   fi
   # Location / Bluetooth left off by a keeper that was killed (or a reboot) while the screen was off
   RSAVE=$HC_DATA/soff_radio.save
@@ -770,6 +782,10 @@ f_soff_prof() {
   _dxf=0; on x_dexopt_auto && _dxf=1
   _dra=0; on drain_alert && _dra=1
   _hib=0; on hibernate && _hib=1
+  _wlh=0; on wl_hunt && _wlh=1
+  _alh=0; on alarm_hunt && _alh=1
+  # 5G off during screen-off: decided by f_nr_off (runs before this)
+  _nrs=${HC_NRS:-0}; _nrm=${HC_NRMIN:-5}
   _dxm=speed-profile
   case "$(cfg x_dexopt_mode 1)" in 2) _dxm=speed ;; 3) _dxm=everything ;; esac
   # Doze whitelist entries added by older builds (Deep Doze option)
@@ -786,7 +802,9 @@ f_soff_prof() {
   [ "$_dxf" = 0 ] && st x_dexopt_auto off
   [ "$_dra" = 0 ] && st drain_alert off
   [ "$_hib" = 0 ] && st hibernate off
-  [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && return
+  [ "$_wlh" = 0 ] && st wl_hunt off
+  if [ "$_alh" = 0 ]; then restore_feature alarm_hunt; st alarm_hunt off; fi
+  [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
   _sc=30; _sg=1; _sb=1; _st=0; _cc=0
   if [ "$_prof" = 1 ]; then
     _sc=$(rng soff_cpu 30 30 90); [ "$_sc" = 0 ] && _sc=30
@@ -801,14 +819,14 @@ f_soff_prof() {
     if ! ls -d /sys/devices/system/cpu/cpufreq/policy* >/dev/null 2>&1; then
       st soff_prof skipped "no cpufreq policies"
       _prof=0
-      [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && return
+      [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
     fi
   fi
   if [ "$_wfk" = 1 ]; then
     command -v svc >/dev/null 2>&1 && command -v cmd >/dev/null 2>&1 || {
       st wifi_keep skipped "no svc/cmd command on this Android"
       _wfk=0
-      [ "$_prof" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && return
+      [ "$_prof" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
     }
   fi
   if [ "$_cmp" = 1 ]; then
@@ -816,7 +834,7 @@ f_soff_prof() {
     case "$_co" in ''|*"Unknown command"*|*"unknown command"*)
       st x_compact skipped "this ROM has no 'cmd activity compact'"
       _cmp=0
-      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && return ;;
+      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return ;;
     esac
   fi
   _rbt=0; _rmin=5
@@ -826,7 +844,7 @@ f_soff_prof() {
     command -v settings >/dev/null 2>&1 && command -v cmd >/dev/null 2>&1 || {
       st soff_radio skipped "no settings/cmd command on this Android"
       _rad=0
-      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && return
+      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
     }
   fi
   _dmin=5; _dmob=1; _dnfc=1
@@ -841,7 +859,7 @@ f_soff_prof() {
       st soff_data skipped "no settings/svc command on this Android"
       _dat=0
     fi
-    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_dat" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && return
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_dat" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
   fi
   _gcb=4; _gct=1; _gcm=45
   if [ "$_gcf" = 1 ]; then
@@ -853,7 +871,7 @@ f_soff_prof() {
     elif ! _gcd=$(gcf_dev); then
       st f2fs_gc skipped "/data is not F2FS or this kernel has no gc_urgent / unusable nodes"; _gcf=0
     fi
-    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && return
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
   fi
   if [ "$_dxf" = 1 ]; then
     if [ ! -f "$MODDIR/common/dxauto.sh" ] || [ ! -f "$MODDIR/common/dexopt.sh" ]; then
@@ -861,16 +879,16 @@ f_soff_prof() {
     elif ! command -v cmd >/dev/null 2>&1 || ! cmd package </dev/null 2>&1 | grep -q compile; then
       st x_dexopt_auto skipped "this ROM has no 'cmd package compile'"; _dxf=0
     fi
-    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && return
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
   fi
   _bl=""
   for _b in /sys/class/backlight/*/brightness /sys/class/leds/lcd-backlight/brightness; do
     [ -f "$_b" ] && { _bl=${_b#/sys/class/}; break; }
   done
   if command -v nice >/dev/null 2>&1; then
-    nohup nice -n 19 sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" >/dev/null 2>&1 &
+    nohup nice -n 19 sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" >/dev/null 2>&1 &
   else
-    nohup sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" >/dev/null 2>&1 &
+    nohup sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" >/dev/null 2>&1 &
   fi
   _i=0
   while [ "$_i" -lt 5 ] && ! hc_soff_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
@@ -894,6 +912,8 @@ f_soff_prof() {
       _hbm=stopped; [ "$(cfg hibernate_mode stop)" = kill ] && _hbm="background processes closed"
       st hibernate applied "apps running in the background (user apps and preinstalled apps with a launcher icon) $_hbm $(cfg hibernate_min 5) min after the screen goes off, once per screen-off, not while charging; Protected apps, default and bound apps, alarm clocks and apps still in use are skipped (keeper pid $_sp, shared with the screen-off profile)"
     fi
+    [ "$_wlh" = 1 ] && st wl_hunt applied "after $(cfg wl_hunt_min 10) min of screen-off (on battery), an app holding a wake lock for that long loses it until the screen turns on; music, calls, protected, default and bound apps never (keeper pid $_sp, checks at most every 10 min while the phone is awake anyway)"
+    [ "$_alh" = 1 ] && st alarm_hunt applied "at a screen-off, at most every 6 h: user apps waking the phone $(cfg alarm_hunt_rate 30) times an hour or more go to the rare bucket until you open them; protected and essential apps never (keeper pid $_sp)"
     if [ "$_dra" = 1 ]; then
       _drw="drain of each screen-off period of 30 min or more (not charging) in Recent activity"
       [ "$(cfg drain_alert_notify 1)" = 0 ] || _drw="$_drw, notification at $(cfg drain_alert_rate 1.5)%/h or more (1 h or more, 2% or more lost)"
@@ -911,6 +931,8 @@ f_soff_prof() {
     [ "$_cmp" = 1 ] && st x_compact failed "keeper did not start"
     [ "$_dra" = 1 ] && st drain_alert failed "keeper did not start"
     [ "$_hib" = 1 ] && st hibernate failed "keeper did not start"
+    [ "$_wlh" = 1 ] && st wl_hunt failed "keeper did not start"
+    [ "$_alh" = 1 ] && st alarm_hunt failed "keeper did not start"
   fi
 }
 
@@ -1033,6 +1055,13 @@ f_debug_off() {
   for _t in /sys/kernel/tracing/tracing_on /sys/kernel/debug/tracing/tracing_on; do
     [ -f "$_t" ] && wn "$_t" 0
   done
+  # the main ftrace buffer back to RAM (a trace tool sets its own size when it starts), tracepoints
+  # not copied to the kernel log, no BPF run-time statistics
+  for _t in /sys/kernel/tracing /sys/kernel/debug/tracing; do
+    [ -f "$_t/buffer_size_kb" ] && [ "$(rd "$_t/tracing_on")" = 0 ] && { wn "$_t/buffer_size_kb" 1; break; }
+  done
+  [ -f /proc/sys/kernel/tracepoint_printk ] && wn /proc/sys/kernel/tracepoint_printk 0
+  [ -f /proc/sys/kernel/bpf_stats_enabled ] && wn /proc/sys/kernel/bpf_stats_enabled 0
   _dm=0
   for _d in /sys/module/*/parameters/debug_mask; do
     [ -f "$_d" ] || continue
@@ -1320,6 +1349,11 @@ f_bg_block() {
     if hc_is_protected "$_p"; then
       restore_feature bg_block "$_p"; _sk=$((_sk + 1)); continue
     fi
+    # exact alarms switched off since: give the package back first, the steps below record the rest again
+    if [ "$(cfg bg_block_exact 0)" != 1 ] && has_rec bg_block appop SCHEDULE_EXACT_ALARM "$_p"; then
+      restore_feature bg_block "$_p"
+      _wlout=$(dumpsys deviceidle whitelist </dev/null 2>/dev/null)
+    fi
     # protect_apps may have this app: give its values back first, so the block
     # below records the real original and the later protect prune finds nothing
     restore_feature protect_apps "$_p"
@@ -1342,6 +1376,16 @@ f_bg_block() {
         fi ;;
       esac
     done
+    # 2b) exact alarms (Android 12+), opt-in; clock, calendar and reminder apps never
+    if [ "$(cfg bg_block_exact 0)" = 1 ] && [ "${_sdk:-0}" -ge 31 ]; then
+      case "$_p" in *clock*|*alarm*|*calendar*|*reminder*|*todo*|*task*) ;; *)
+        _cur=$(cmd appops get "$_p" SCHEDULE_EXACT_ALARM </dev/null 2>/dev/null)
+        case "$_cur" in *ignore*|*deny*) ;; *)
+          _om=$(hc_opmode "$_cur")
+          cmd appops set "$_p" SCHEDULE_EXACT_ALARM ignore </dev/null >/dev/null 2>&1 && recv bg_block appop SCHEDULE_EXACT_ALARM "$_p" "$_om" ;;
+        esac ;;
+      esac
+    fi
     # 3) HyperOS/MIUI autostart (MIUI app-op 10008) - best effort
     _cur=$(cmd appops get "$_p" 10008 </dev/null 2>&1)
     case "$_cur" in *ignore*|*deny*) ;; *)
@@ -1550,6 +1594,99 @@ f_net_save() {
   fin net_save "mobile data no longer kept alive on Wi-Fi"
 }
 
+# alarm_quota - Doze: how many "allow while idle" alarms one app may fire per hour (Android 12+ default 72).
+# Clock and calendar alarms (setAlarmClock) are a different kind and are not counted.
+f_alarm_quota() {
+  _aq=$(cfg alarm_quota 0)
+  case "$_aq" in 12|24|36) ;; *) restore_feature alarm_quota; st alarm_quota off; return ;; esac
+  [ "$(getprop ro.build.version.sdk)" -ge 31 ] 2>/dev/null || { st alarm_quota skipped "needs Android 12 or newer"; return; }
+  cnt_reset
+  set_d alarm_quota alarm_manager allow_while_idle_quota "$_aq"
+  fin alarm_quota "at most $_aq alarms per app and hour break through Doze (Android default 72)"
+}
+# drain_monitor - Android 13+ background drain tracker (AppBatteryTracker): an app that drains a lot in
+# the background is moved to the restricted bucket by Android itself
+f_drain_monitor() {
+  on drain_monitor || { restore_feature drain_monitor; st drain_monitor off; return; }
+  [ "$(getprop ro.build.version.sdk)" -ge 33 ] 2>/dev/null || { st drain_monitor skipped "needs Android 13 or newer"; return; }
+  cnt_reset
+  set_d drain_monitor activity_manager bg_current_drain_monitor_enabled true
+  set_d drain_monitor activity_manager bg_auto_restrict_abusive_apps true
+  fin drain_monitor "Android's background drain monitor on: apps that drain a lot in the background are restricted"
+}
+# fastpair_off - Google Fast Pair scanning (pop-up for nearby earbuds / watches); pairing in Settings still works
+f_fastpair_off() {
+  on fastpair_off || { restore_feature fastpair_off; st fastpair_off off; return; }
+  pkg_installed com.google.android.gms || { st fastpair_off skipped "no Google Play Services"; return; }
+  cnt_reset
+  set_s fastpair_off secure fast_pair_scan_enabled 0
+  fin fastpair_off "Fast Pair scanning off"
+}
+# ble_soff - Bluetooth LE scans that apps run with the screen off: same window, twice the interval
+# (screen-off low power 512 / 10240 ms -> 512 / 20480, screen-off balanced 183 / 730 -> 183 / 1460)
+f_ble_soff() {
+  on ble_soff || { restore_feature ble_soff; st ble_soff off; return; }
+  [ "$(getprop ro.build.version.sdk)" -ge 33 ] 2>/dev/null || { st ble_soff skipped "needs Android 13 or newer"; return; }
+  cnt_reset
+  set_d ble_soff bluetooth screen_off_low_power_interval_millis 20480
+  set_d ble_soff bluetooth screen_off_balanced_interval_millis 1460
+  fin ble_soff "screen-off Bluetooth LE scans run half as often (from the next Bluetooth start)"
+}
+# apps the keepers and the list clean-ups below never touch (besides protected, default and bound apps)
+HC_WL_KEEP="com.google.android.gms,com.google.android.gsf,com.android.vending,com.android.deskclock,com.google.android.deskclock,com.android.calendar,com.google.android.calendar,com.xiaomi.calendar,com.android.phone,com.android.server.telecom,com.google.android.projection.gearhead,com.google.android.wearable.app,com.google.android.apps.wearables.maestro.companion,com.mi.health,com.xiaomi.wearable,com.xiaomi.hm.health,com.samsung.android.app.watchmanager,com.xiaomi.xmsf"
+# keepers do not source this file: they read the protected list from protected.list (one package per line)
+hc_write_protected() {
+  echo "$(hc_default_apps)$(hc_bound_apps)$(on protect_apps && cfg protect_pkgs ""),$HC_BGB_NEVER,$HC_WL_KEEP" |
+    tr ',' '\n' | grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$' | sort -u > "$HC_DATA/protected.list"
+}
+# dozewl_clean - apps that put themselves on the "not optimized" list (Doze whitelist, user entries) go back to
+# optimized; protected, default, bound and essential apps (clock, calendar, wearables, car, keyboard...) stay
+f_dozewl_clean() {
+  if ! on dozewl_clean; then restore_feature dozewl_clean; st dozewl_clean off; return; fi
+  cnt_reset
+  HC_PROTECTED="$(hc_default_apps)$(hc_bound_apps)$(on protect_apps && cfg protect_pkgs ""),$HC_BGB_NEVER,$HC_WL_KEEP"
+  _wn=0; _wk=0
+  for _p in $(dumpsys deviceidle whitelist </dev/null 2>/dev/null | sed -n 's/^user,\([A-Za-z0-9._]*\),.*/\1/p'); do
+    if hc_is_protected "$_p"; then _wk=$((_wk + 1)); continue; fi
+    if dumpsys deviceidle whitelist -"$_p" </dev/null >/dev/null 2>&1; then rec dozewl_clean uwl - "$_p"; _wn=$((_wn + 1)); cnt_ok; else cnt_fail; fi
+  done
+  # nothing to take off the list is not a failure
+  if [ "$_wn" = 0 ] && [ "$HC_FAIL" = 0 ]; then st dozewl_clean applied "no app to take off the list ($_wk protected kept)"; return; fi
+  fin dozewl_clean "$_wn apps back to battery optimized, $_wk protected kept"
+}
+# app_hib - Android's own app hibernation (Android 12+) for user apps it marks as never used (bucket 50) and
+# that are not running: stopped, no jobs / alarms / push until opened (opening wakes it, Android undoes it)
+f_app_hib() {
+  if ! on app_hib; then restore_feature app_hib; st app_hib off; return; fi
+  [ "$(getprop ro.build.version.sdk)" -ge 31 ] 2>/dev/null || { st app_hib skipped "needs Android 12 or newer"; return; }
+  cmd app_hibernation help </dev/null 2>&1 | grep -q set-state || { st app_hib skipped "no app_hibernation service"; return; }
+  [ "$(device_config get app_hibernation app_hibernation_enabled </dev/null 2>/dev/null)" = false ] && { st app_hib skipped "app hibernation is turned off on this ROM"; return; }
+  cnt_reset
+  HC_PROTECTED="$(hc_default_apps)$(hc_bound_apps)$(on protect_apps && cfg protect_pkgs ""),$HC_BGB_NEVER,$HC_WL_KEEP"
+  # apps opened since: Android woke them up, so their records go (nothing left to undo)
+  if [ -f "$HC_ROMBAK" ]; then
+    for _p in $(grep '^app_hib|hib|' "$HC_ROMBAK" | cut -d'|' -f4); do
+      case "$(cmd app_hibernation get-state "$_p" </dev/null 2>/dev/null)" in *true*) ;; *)
+        grep -v "^app_hib|hib|-|$_p|" "$HC_ROMBAK" > "$HC_ROMBAK.t" && mv -f "$HC_ROMBAK.t" "$HC_ROMBAK" ;;
+      esac
+    done
+  fi
+  _hn=0
+  _u3=" $(pm list packages -3 </dev/null 2>/dev/null | sed -n 's/^package://p' | tr '\n' ' ') "
+  # "am get-standby-bucket" without a package lists every app: "<pkg>: <bucket>"; 50 = never used
+  for _l in $(am get-standby-bucket </dev/null 2>/dev/null | tr -d ' \r' | grep ':50$'); do
+    _p=${_l%%:*}
+    case "$_u3" in *" $_p "*) ;; *) continue ;; esac
+    hc_is_protected "$_p" && continue
+    pidof "$_p" >/dev/null 2>&1 && continue
+    case "$(cmd app_hibernation get-state "$_p" </dev/null 2>/dev/null)" in *true*) continue ;; esac
+    if cmd app_hibernation set-state "$_p" true </dev/null >/dev/null 2>&1; then rec app_hib hib - "$_p"; _hn=$((_hn + 1)); cnt_ok; else cnt_fail; fi
+  done
+  _ht=$(grep -c '^app_hib|hib|' "$HC_ROMBAK" 2>/dev/null)
+  if [ "$HC_OK" = 0 ] && [ "$HC_FAIL" = 0 ]; then st app_hib applied "no never-used app to hibernate now (${_ht:-0} hibernated by HyperCool)"; return; fi
+  fin app_hib "$_hn never-used apps hibernated now, ${_ht:-0} in total until opened"
+}
+
 f_standby() {
   on standby || { restore_feature standby; st standby off; return; }
   cnt_reset
@@ -1744,6 +1881,19 @@ hc_rr_pid() {
   case "$_rq" in ''|*[!0-9]*) return 1 ;; esac
   grep -q rr_watch "/proc/$_rq/cmdline" 2>/dev/null && echo "$_rq"
 }
+# rr_app - lower rate for chosen apps: the list goes to rr_app.list, prints the rate (0 = off / nothing to do)
+hc_rr_app_prep() {
+  rm -f "$HC_DATA/rr_app.list"
+  on rr_app || { echo 0; return; }
+  echo "$(cfg rr_app_pkgs "")" | tr ',' '\n' | grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$' > "$HC_DATA/rr_app.list"
+  [ -s "$HC_DATA/rr_app.list" ] || { rm -f "$HC_DATA/rr_app.list"; echo 0; return; }
+  [ -r /dev/cpuset/top-app/cgroup.procs ] || { echo 0; return; }
+  _ah=$(rng rr_app_hz 60 30 120); [ "$_ah" = 0 ] && _ah=60
+  _aml=$(dumpsys display 2>/dev/null | grep -m 1 -i 'supportedModes' | grep -o 'fps=[0-9]*' | cut -d= -f2 | sort -un | tr '\n' ' ' | sed 's/ *$//')
+  # shellcheck disable=SC2086
+  [ -n "$_aml" ] && _ah=$(hc_near "$_ah" $_aml)
+  echo "$_ah"
+}
 f_rr_adapt() {
   # an old touch-only keeper puts the active rate back when it stops
   if _rq=$(hc_rr_pid); then
@@ -1751,6 +1901,9 @@ f_rr_adapt() {
     _i=0; while [ "$_i" -lt 5 ] && [ -d "/proc/$_rq" ]; do sleep 1; _i=$((_i + 1)); done
   fi
   rm -f "$HC_DATA/rr_watch.pid" "$HC_DATA/rr_watch.state"
+  # ROM rates left by an app-only keeper that was killed while a chosen app was open
+  [ -s "$HC_DATA/rr_app.save" ] && sh "$MODDIR/common/rr_watch.sh" restore </dev/null >/dev/null 2>&1
+  HC_RRAPP=$(hc_rr_app_prep)
   on rr_adapt || { restore_feature rr_adapt; st rr_adapt off; return; }
   # the peak cap owns the same settings: give them back first so the backup holds the ROM values
   restore_feature refresh_rate
@@ -1785,7 +1938,7 @@ f_rr_adapt() {
   # active rate only while touching: small keeper, idle rate again rr_hold s (1-5) after the last touch
   _rh=$(rng rr_hold 2 1 5); [ "$_rh" = 0 ] && _rh=2
   if command -v getevent >/dev/null 2>&1 && command -v mkfifo >/dev/null 2>&1; then
-    nohup sh "$MODDIR/common/rr_watch.sh" "$_mx" "$_mn" "$_rh" "$_mi" >/dev/null 2>&1 &
+    nohup sh "$MODDIR/common/rr_watch.sh" "$_mx" "$_mn" "$_rh" "$_mi" "${HC_RRAPP:-0}" adapt >/dev/null 2>&1 &
     _i=0; while [ "$_i" -lt 5 ] && ! hc_rr_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
   fi
   if _rq=$(hc_rr_pid); then
@@ -1798,7 +1951,7 @@ f_rr_adapt() {
   if [ -z "$(hc_rr_pid)" ]; then sed -i 's/^rr_adapt=applied|/rr_adapt=partial|/' "${HC_STATUS_OUT:-$HC_STATUS}"; fi
 }
 
-# heat_guard (experimental) - common/heat_watch.sh: battery at or above heat_guard_temp C lowers the
+# heat_guard - common/heat_watch.sh: battery at or above heat_guard_temp C lowers the
 # big / prime core limit to heat_guard_cpu % and the refresh rate to heat_guard_rr Hz (0 = leave it);
 # both go back 3 C below the limit. Default off.
 hc_heat_pid() {
@@ -1814,7 +1967,7 @@ f_heat_guard() {
   fi
   rm -f "$HC_DATA/heat_watch.pid" "$HC_DATA/heat.rr"
   # leftovers of a keeper that was killed while hot (refresh settings survive a reboot)
-  [ -s "$HC_DATA/heat.save" ] && sh "$MODDIR/common/heat_watch.sh" restore </dev/null >/dev/null 2>&1
+  { [ -s "$HC_DATA/heat.save" ] || [ -s "$HC_DATA/heat_bg.save" ]; } && sh "$MODDIR/common/heat_watch.sh" restore </dev/null >/dev/null 2>&1
   on heat_guard || { st heat_guard off; return; }
   _tn=/sys/class/power_supply/battery/temp
   _tv=$(cat "$_tn" 2>/dev/null)
@@ -1839,13 +1992,81 @@ f_heat_guard() {
   case "$(settings get secure miui_refresh_rate </dev/null 2>/dev/null)" in ''|null) ;; *) _mi=1 ;; esac
   _cp=$(num cpu_cap 0); case "$_cp" in 1) _cp=95 ;; 2) _cp=88 ;; 3) _cp=80 ;; esac
   { [ "$_cp" -lt 40 ] || [ "$_cp" -ge 100 ]; } && _cp=0
-  nohup sh "$MODDIR/common/heat_watch.sh" "$((_ht * 10))" "$_hc" "$_hr" "$_mi" "$_cp" >/dev/null 2>&1 &
+  _hxb=$(cfg heat_guard_bg 0); [ "$_hxb" = 1 ] || _hxb=0
+  _hxd=$(cfg heat_guard_dex 1); [ "$_hxd" = 0 ] || _hxd=1
+  _hxs=$(cfg heat_guard_saver 0); [ "$_hxs" = 1 ] || _hxs=0
+  nohup sh "$MODDIR/common/heat_watch.sh" "$((_ht * 10))" "$_hc" "$_hr" "$_mi" "$_cp" "${HC_NRH:-0}" "$_hxb" "$_hxd" "$_hxs" >/dev/null 2>&1 &
   _i=0; while [ "$_i" -lt 5 ] && ! hc_heat_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
   if _hq=$(hc_heat_pid); then
-    st heat_guard applied "battery at ${_ht} C or more: big cores ${_hc}%$([ "$_hr" -gt 0 ] && echo ", ${_hr} Hz"); back at $((_ht - 3)) C (keeper pid $_hq)"
+    st heat_guard applied "battery at ${_ht} C or more: big cores ${_hc}%$([ "$_hr" -gt 0 ] && echo ", ${_hr} Hz")$([ "${HC_NRH:-0}" = 1 ] && echo ", 5G off")$([ "$_hxb" = 1 ] && echo ", busiest background apps held")$([ "$_hxd" = 1 ] && echo ", app optimizing stopped on the charger")$([ "$_hxs" = 1 ] && echo ", Battery Saver with the screen off"); back at $((_ht - 3)) C (keeper pid $_hq)"
   else
     st heat_guard failed "keeper did not start"
   fi
+}
+
+# nr_off - 5G off (common/nr.sh): during screen-off (screen-off keeper) and / or while Heat guard
+# holds the phone cool (Heat guard keeper). f_nr_off runs before both keepers start, f_nr_off_status after.
+HC_NRS=0; HC_NRH=0; HC_NRMIN=5
+f_nr_off() {
+  HC_NRS=0; HC_NRH=0
+  # wishes of keepers from before this boot are void; 5G left off by a keeper that was killed goes back
+  rm -f "$HC_DATA"/nr.want.* "$HC_DATA/nr.applied" "$HC_DATA/nr.unsup"
+  rm -rf "$HC_DATA/nr.lock"
+  _nl=0
+  if [ -f "$MODDIR/common/nr.sh" ]; then
+    # shellcheck source=/dev/null
+    . "$MODDIR/common/nr.sh" && _nl=1
+    if [ -s "$NRSAVE" ]; then
+      if nr_sync; then log "nr_off: 5G put back (left off by a keeper that stopped)"; else log "nr_off: 5G not put back yet (call / tethering or not accepted), kept for a retry"; fi
+    fi
+  fi
+  on nr_off || { st nr_off off; return; }
+  [ "$_nl" = 1 ] || { st nr_off skipped "nr.sh missing"; return; }
+  _sdk=$(getprop ro.build.version.sdk)
+  [ "${_sdk:-0}" -ge 31 ] || { st nr_off skipped "needs Android 12 or newer (allowed network types)"; return; }
+  _nok=""; _n5=""
+  for _sl in 0 1; do
+    _nv=$(nr_get "$_sl") || continue
+    _nok="$_nok $_sl"
+    [ $((_nv & NRBIT)) -ne 0 ] && _n5="$_n5 $_sl"
+  done
+  [ -n "$_nok" ] || { st nr_off skipped "no SIM network type readable (cmd phone get-allowed-network-types-for-users)"; return; }
+  HC_NRS=$(cfg nr_off_soff 1); [ "$HC_NRS" = 1 ] || HC_NRS=0
+  HC_NRH=$(cfg nr_off_heat 0); [ "$HC_NRH" = 1 ] || HC_NRH=0
+  HC_NRMIN=$(rng nr_off_min 5 1 60); [ "$HC_NRMIN" = 0 ] && HC_NRMIN=5
+  [ "$HC_NRS" = 0 ] && [ "$HC_NRH" = 0 ] && st nr_off skipped "neither 'during screen-off' nor 'while Heat guard is cooling' is ticked"
+  NR_SLOTS=$_nok; NR_5G=$_n5
+  return 0
+}
+f_nr_off_status() {
+  on nr_off || return 0
+  [ "$HC_NRS" = 0 ] && [ "$HC_NRH" = 0 ] && return 0
+  _nw=""; _nx=""
+  if [ "$HC_NRS" = 1 ]; then
+    if _sp=$(hc_soff_pid); then _nw="after ${HC_NRMIN} min of screen-off until the screen turns on (screen-off keeper pid $_sp)"; else _nx="screen-off keeper did not start"; fi
+  fi
+  if [ "$HC_NRH" = 1 ]; then
+    if ! on heat_guard; then _nx="${_nx:+$_nx; }'while Heat guard is cooling' needs Heat guard on"
+    elif _hq=$(hc_heat_pid); then _nw="${_nw:+$_nw; }while Heat guard holds the phone cool (keeper pid $_hq)"
+    else _nx="${_nx:+$_nx; }Heat guard keeper not running"; fi
+  fi
+  _nsim="SIM slot$(echo "$NR_SLOTS" | grep -q ' .* ' && echo s)${NR_SLOTS}"
+  [ -n "$NR_5G" ] || _nsim="$_nsim, 5G is not allowed there now (nothing to switch until you pick 5G again)"
+  if [ -n "$_nw" ]; then
+    st nr_off "$([ -n "$_nx" ] && echo partial || echo applied)" "5G off (4G kept) $_nw; not during a call or tethering; $_nsim${_nx:+; $_nx}"
+  else
+    st nr_off failed "${_nx:-no trigger running}"
+  fi
+}
+
+# Battery Saver / Data Saver / buckets left by keepers of the last boot (night saver, low-battery mode,
+# Heat guard): put back before the keepers start again
+hc_saver_boot() {
+  [ -f "$MODDIR/common/saver.sh" ] || return 0
+  # shellcheck source=/dev/null
+  . "$MODDIR/common/saver.sh"
+  low_release >/dev/null 2>&1
+  saver_reset
 }
 
 # battery keeper - common/bat_watch.sh, one keeper for three features:
@@ -1871,7 +2092,7 @@ hc_bat_stop() {
 hc_batp_nodes() {
   for _e in bypass:/sys/class/power_supply/battery/charging_enabled bypass:/sys/class/power_supply/battery/battery_charging_enabled \
             bypass:/sys/class/qcom-battery/battery_charging_enabled bypass:/sys/devices/platform/charger/bypass_charger \
-            bypass:/proc/mtk_battery_cmd/current_cmd bypass:/sys/class/qcom-battery/charging_enabled bypass:/sys/class/qcom-battery/night_charging \
+            bypass:/proc/mtk_battery_cmd/current_cmd bypass:/sys/class/qcom-battery/charging_enabled bypass:/sys/class/qcom-battery/night_charging bypass:/sys/class/qcom-battery/smart_chg \
             bypass:/sys/class/power_supply/battery/charge_enabled bypass:/sys/class/power_supply/battery/charge_disable \
             bypass:/sys/class/power_supply/battery_ext/smart_charging_interruption bypass:/sys/class/power_supply/battery/mmi_charging_enable \
             bypass:/sys/class/power_supply/battery/op_disable_charge bypass:/sys/devices/platform/mt-battery/disable_charger \
@@ -1886,15 +2107,28 @@ hc_batp_nodes() {
             bypass:/sys/devices/platform/soc/soc:google,charger/charge_disable bypass:/sys/kernel/nubia_charge/charger_bypass \
             bypass:/sys/devices/platform/lge-unified-nodes/charging_enable bypass:/sys/devices/platform/charger/tran_aichg_disable_charger \
             bypass:/sys/devices/platform/battery/CCIChargerSwitch bypass:/proc/smb1357_disable_chrg \
+            bypass:/sys/class/power_supply/battery/charge_behaviour bypass:/sys/class/power_supply/battery/charging_state \
+            bypass:/sys/class/power_supply/battery/charger_control bypass:/sys/class/power_supply/battery/disable_charging \
+            bypass:/sys/class/power_supply/battery/enable_charging bypass:/sys/class/power_supply/battery/ChargerEnable \
+            bypass:/sys/devices/platform/battery/ChargerEnable bypass:/sys/class/power_supply/battery/hmt_ta_charge \
+            bypass:/sys/class/power_supply/battery/bd_trickle_cnt bypass:/sys/class/power_supply/battery/restricted_charging \
+            bypass:/sys/class/qcom-battery/batt_protect_en bypass:/sys/class/battchg_ext/charge_disable \
+            bypass:/sys/class/asuslib/charger_limit_en bypass:/sys/devices/platform/lge-unified-nodes/charging_completed \
+            bypass:/sys/kernel/debug/google_charger/chg_suspend bypass:/sys/module/qpnp_adaptive_charge/parameters/blocking \
             cut:/sys/class/asuslib/charging_suspend_en cut:/sys/kernel/debug/google_charger/input_suspend \
             cut:/sys/class/power_supply/battery/input_suspend \
             limit:/sys/class/power_supply/battery/constant_charge_current limit:/sys/class/power_supply/battery/fast_charge_current \
             limit:/sys/class/power_supply/battery/thermal_input_current limit:/sys/class/power_supply/battery/charge_control_limit \
+            limit:/sys/class/power_supply/charger/charge_control_limit limit:/sys/class/power_supply/battery/siop_level \
+            reg:/sys/class/qcom-battery/mtbf_current \
             cut:/sys/class/qcom-battery/input_suspend cut:/proc/mtk_battery_cmd/en_power_path \
             cut:/sys/class/power_supply/battery/battery_input_suspend \
-            cut:/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger/force_charger_suspend; do
+            cut:/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger/force_charger_suspend \
+            cut:/sys/class/battchg_ext/input_suspend cut:/sys/class/power_supply/main/input_suspend \
+            cut:/sys/class/power_supply/usb/input_suspend \
+            cut:/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:mmi,qti-glink-charger/force_usb_suspend; do
     # bypass = a switch or a charge current limit (the charger keeps powering the phone)
-    case "$1:${_e%%:*}" in auto:*|bypass:bypass|bypass:limit|cut:cut) ;; *) continue ;; esac
+    case "$1:${_e%%:*}" in auto:*|bypass:bypass|bypass:limit|bypass:reg|limit:limit|limit:reg|cut:cut) ;; *) continue ;; esac
     [ -e "${_e#*:}" ] && printf '%s ' "${_e#*:}" | sed 's#^/sys/class/##; s#^/proc/##'
   done
 }
@@ -1906,18 +2140,19 @@ f_bat_watch() {
   _tv=$(cat /sys/class/power_supply/battery/temp 2>/dev/null)
   _tok=1; case "$_tv" in ''|-) _tok=0 ;; *) case "${_tv#-}" in *[!0-9]*) _tok=0 ;; esac ;; esac
   if on chg_pause; then
-    _pt=$(rng chg_pause_temp 40 36 48); _pl=$(rng chg_pause_level 0 50 95)
-    _how=$(cfg chg_pause_how auto); case "$_how" in auto|bypass|cut) ;; *) _how=auto ;; esac
+    _pt=$(rng chg_pause_temp 45 36 48); _pl=$(rng chg_pause_level 0 50 95)
+    _how=$(cfg chg_pause_how auto); case "$_how" in auto|bypass|limit|cut) ;; *) _how=auto ;; esac
     [ "$_tok" = 0 ] && _pt=0
     _nl=$(hc_batp_nodes "$_how")
-    # bypass while gaming: the games of Game battery mode (its list, or every installed game)
+    # bypass while gaming: its own list, else the games of Game battery mode (its list, or every installed game)
     _bg=0; _bgs=1; rm -f "$HC_DATA/batp.games"
     if [ "$(cfg chg_pause_game 0)" = 1 ]; then
       _bgs=$(cfg chg_pause_game_screen 1); [ "$_bgs" = 0 ] || _bgs=1
       if [ "$_how" = cut ]; then
         log "  chg_pause: bypass while gaming needs a switch that keeps the charger on, not Cut"
       else
-        hc_game_list > "$HC_DATA/batp.games"
+        _gp=$(cfg chg_pause_game_pkgs "" | tr -d ' \r' | tr ',' '\n' | grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$' | sort -u)
+        if [ -n "$_gp" ]; then echo "$_gp" > "$HC_DATA/batp.games"; else hc_game_list > "$HC_DATA/batp.games"; fi
         if [ -s "$HC_DATA/batp.games" ]; then _bg=1; else rm -f "$HC_DATA/batp.games"; log "  chg_pause: no game for bypass while gaming"; fi
       fi
     fi
@@ -1939,8 +2174,31 @@ f_bat_watch() {
   else
     st temp_warn off
   fi
-  [ "$_bp$_bh$_bw" = 000 ] && return 0
-  nohup sh "$MODDIR/common/bat_watch.sh" "$_bp" "$((_pt * 10))" "$_pl" "$_how" "$_bh" "$_bw" "$((_bwt * 10))" "${_bg:-0}" "${_bgs:-1}" >/dev/null 2>&1 &
+  # low-battery mode and night saver (common/saver.sh)
+  _lbo=0; _lbt=20; _lbs=""
+  if on low_bat; then
+    _lbt=$(cfg low_bat_level 20); case "$_lbt" in 20|25|30) ;; *) _lbt=20 ;; esac
+    for _k in 1 2 3 4; do [ "$(cfg "low_bat_s$_k" 1)" = 0 ] || _lbs="$_lbs$_k"; done
+    if [ -n "$_lbs" ]; then _lbo=1; else st low_bat skipped "no stage ticked"; fi
+  else
+    st low_bat off
+  fi
+  _nsv=0
+  if on night_saver; then
+    _nf=$(rng night_saver_from 23 0 23); _nt=$(rng night_saver_to 7 0 23)
+    # "08" written by hand would be octal to printf
+    _nf=$(echo "$_nf" | sed 's/^0*//'); _nf=${_nf:-0}; _nt=$(echo "$_nt" | sed 's/^0*//'); _nt=${_nt:-0}
+    if [ "$_nf" = "$_nt" ]; then st night_saver skipped "start and end are the same hour"
+    else _nsv=$(printf '%02d00-%02d00' "$_nf" "$_nt"); fi
+  else
+    st night_saver off
+  fi
+  # Cooler charging: its level is held by this keeper while a charger is connected
+  _ccl=0; [ -s "$HC_DATA/charge_cool.level" ] && _ccl=1
+  [ "$_bp$_bh$_bw$_lbo$_ccl" = 00000 ] && [ "$_nsv" = 0 ] && return 0
+  _bwc=$(cfg temp_warn_cause 1); [ "$_bwc" = 0 ] || _bwc=1
+  _bwr=$(cfg temp_warn_rise 0); [ "$_bwr" = 1 ] || _bwr=0
+  nohup sh "$MODDIR/common/bat_watch.sh" "$_bp" "$((_pt * 10))" "$_pl" "$_how" "$_bh" "$_bw" "$((_bwt * 10))" "${_bg:-0}" "${_bgs:-1}" "$_bwc" "$_bwr" "$_lbo" "$_lbt" "${_lbs:-1234}" "$_nsv" >/dev/null 2>&1 &
   _i=0; while [ "$_i" -lt 5 ] && ! hc_bat_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
   if _bq=$(hc_bat_pid); then
     _bd="keeper pid $_bq"
@@ -1951,12 +2209,23 @@ f_bat_watch() {
       [ "$_bg" = 1 ] && _pw="${_pw:+$_pw; }bypass while $(grep -c . "$HC_DATA/batp.games") game(s) run$([ "$_bgs" = 1 ] && echo " with the screen on")"
       st chg_pause applied "$_pw; switches ($_how): ${_nl% }; the one that works is found the first time charging is paused ($_bd)"
     fi
-    [ "$_bh" = 1 ] && st bat_hist applied "level, temperature and screen every 5 min, last 48 h ($_bd)"
-    [ "$_bw" = 1 ] && st temp_warn applied "notification at ${_bwt} C, again after it was 3 C cooler ($_bd)"
+    [ "$_bh" = 1 ] && st bat_hist applied "level, temperature and screen every 5 min, last 48 h; hours at 40 / 45 C over 7 days; capacity measured from charges of 30% or more ($_bd)"
+    if [ "$_lbo" = 1 ]; then
+      _lw=""
+      case "$_lbs" in *1*) _lw="${_lbt}% Battery Saver" ;; esac
+      case "$_lbs" in *2*) _lw="${_lw:+$_lw, }15% Data Saver" ;; esac
+      case "$_lbs" in *3*) _lw="${_lw:+$_lw, }10% idle apps to rare" ;; esac
+      case "$_lbs" in *4*) _lw="${_lw:+$_lw, }5% background closed" ;; esac
+      st low_bat applied "$_lw; each stage left 3% higher or on the charger, with everything put back ($_bd)"
+    fi
+    [ "$_nsv" != 0 ] && st night_saver applied "Battery Saver from $(printf '%02d:00' "$_nf") to $(printf '%02d:00' "$_nt") on battery; off on the charger or when you turn it off ($_bd)"
+    [ "$_bw" = 1 ] && st temp_warn applied "notification at ${_bwt} C$([ "$_bwr" = 1 ] && echo " (earlier when it rises 3 C in 5 min from $((_bwt - 4)) C)"), again after it was 3 C cooler$([ "$_bwc" = 1 ] && echo "; names the busiest app, GPU load and charging power") ($_bd)"
   else
     [ "$_bp" = 1 ] && st chg_pause failed "keeper did not start"
     [ "$_bh" = 1 ] && st bat_hist failed "keeper did not start"
     [ "$_bw" = 1 ] && st temp_warn failed "keeper did not start"
+    [ "$_lbo" = 1 ] && st low_bat failed "keeper did not start"
+    [ "$_nsv" != 0 ] && st night_saver failed "keeper did not start"
   fi
 }
 
@@ -2094,6 +2363,41 @@ f_refresh_rate() {
   set_s refresh_rate secure user_refresh_rate "$_hz"
   set_s refresh_rate secure miui_refresh_rate "$_hz"
   fin refresh_rate "peak ${_hz}Hz"
+}
+
+# rr_app - lower rate for chosen apps (common/rr_watch.sh): with Adaptive refresh rate its keeper caps
+# the rates itself; without it a keeper in app mode leaves the ROM rates alone until a chosen app is
+# in front. Runs after f_refresh_rate, so a fixed rate cap is what comes back when the app is closed.
+f_rr_app() {
+  on rr_app || { st rr_app off; return; }
+  if [ "${HC_RRAPP:-0}" = 0 ]; then
+    if [ -z "$(cfg rr_app_pkgs "")" ]; then st rr_app off "no apps picked"
+    elif [ ! -r /dev/cpuset/top-app/cgroup.procs ]; then st rr_app skipped "no top-app cpuset (/dev/cpuset/top-app) to see the app on screen"
+    else st rr_app skipped "none of the picked apps has a valid package name"; fi
+    return
+  fi
+  _an=$(grep -c . "$HC_DATA/rr_app.list" 2>/dev/null)
+  if on rr_adapt; then
+    if _rq=$(hc_rr_pid); then
+      st rr_app applied "${HC_RRAPP} Hz at most while one of $_an chosen apps is on screen, checked at each touch (Adaptive refresh rate keeper pid $_rq)"
+    else
+      st rr_app failed "the Adaptive refresh rate keeper is not running"
+    fi
+    return
+  fi
+  if ! command -v getevent >/dev/null 2>&1 || ! command -v mkfifo >/dev/null 2>&1; then
+    st rr_app skipped "no getevent / mkfifo on this ROM"; return
+  fi
+  _mi=0
+  case "$(settings get secure miui_refresh_rate </dev/null 2>/dev/null)" in ''|null) ;; *) _mi=1 ;; esac
+  _rh=$(rng rr_hold 2 1 5); [ "$_rh" = 0 ] && _rh=2
+  nohup sh "$MODDIR/common/rr_watch.sh" 0 0 "$_rh" "$_mi" "$HC_RRAPP" app >/dev/null 2>&1 &
+  _i=0; while [ "$_i" -lt 5 ] && ! hc_rr_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
+  if _rq=$(hc_rr_pid); then
+    st rr_app applied "${HC_RRAPP} Hz at most while one of $_an chosen apps is on screen, the ROM rate otherwise; checked at each touch (keeper pid $_rq)"
+  else
+    st rr_app failed "keeper did not start ($(cat "$HC_DATA/rr_watch.state" 2>/dev/null || echo "no getevent"))"
+  fi
 }
 
 # screen_res - lower screen resolution: wm size and wm density at screen_res % (90 / 80 / 75), so

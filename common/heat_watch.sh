@@ -1,7 +1,8 @@
 #!/system/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Yudharn
-# HyperCool - Heat guard keeper: <limit 0.1 C> <cpu % while hot> <refresh Hz while hot, 0 = leave> <miui 0|1> [big-core cap %]
+# HyperCool - Heat guard keeper: <limit 0.1 C> <cpu % while hot> <refresh Hz while hot, 0 = leave> <miui 0|1> [big-core cap %] [5G off while hot 0|1]
+#   [hold busy background apps 0|1] [stop app optimizing on the charger 0|1] [Battery Saver when hot, screen off, on battery 0|1]
 # Reads the battery temperature every 30 s (20 s while hot). At or above the limit the big / prime
 # cores get a lower scaling_max_freq and the refresh rate a lower peak; 3 C below the limit (and at
 # least 2 min later) both go back. A plain `sleep` does not wake the phone from deep sleep, so this
@@ -14,7 +15,8 @@ export PATH=/system/bin:/system/xbin:/vendor/bin:/data/adb/ksu/bin:/data/adb/ap/
 HC_DATA=${HC_DATA:-/data/adb/hypercool}
 MODDIR=${MODDIR:-/data/adb/modules/hypercool}
 HC_SYS=${HC_SYS:-/sys}
-LIM=$1; PCT=$2; RR=${3:-0}; MIUI=${4:-0}; CAP=${5:-0}
+LIM=$1; PCT=$2; RR=${3:-0}; MIUI=${4:-0}; CAP=${5:-0}; NRH=${6:-0}; HBG=${7:-0}; HDX=${8:-0}; HSV=${9:-0}
+BGSAVE=$HC_DATA/heat_bg.save
 PIDF=$HC_DATA/heat_watch.pid
 STATE=$HC_DATA/heat_watch.state
 SAVE=$HC_DATA/heat.save
@@ -27,6 +29,12 @@ MODE=run; [ "$1" = restore ] && MODE=restore
 if [ "$MODE" = run ]; then
   for _a in "$LIM" "$PCT" "$RR" "$CAP"; do case "$_a" in ''|*[!0-9]*) exit 1 ;; esac; done
 fi
+# 5G off while hot (common/nr.sh, shared with the screen-off keeper)
+if [ -f "$MODDIR/common/nr.sh" ]; then . "$MODDIR/common/nr.sh"; else NRH=0; nr_want() { :; }; nr_sync() { :; }; fi
+[ "$NRH" = 1 ] || NRH=0
+# Battery Saver while hot (common/saver.sh, shared with the battery keeper)
+if [ -f "$MODDIR/common/saver.sh" ]; then . "$MODDIR/common/saver.sh"; else HSV=0; saver_want() { :; }; saver_sync() { :; }; fi
+[ "$HBG" = 1 ] || HBG=0; [ "$HDX" = 1 ] || HDX=0; [ "$HSV" = 1 ] || HSV=0
 
 # wrf: write a cpufreq limit. scaling_max_freq reads back the limit after thermal, which can be
 # lower than the value written, so only the write itself is checked here
@@ -72,7 +80,7 @@ rr_alive() {
   case "$_rq" in ''|*[!0-9]*) return 1 ;; esac
   grep -q rr_watch "/proc/$_rq/cmdline" 2>/dev/null
 }
-sget() { settings get "$1" "$2" 2>/dev/null; }
+sget() { settings get "$1" "$2" </dev/null 2>/dev/null; }
 sput() { cmd settings put "$1" "$2" "$3" </dev/null >/dev/null 2>&1 || settings put "$1" "$2" "$3" </dev/null >/dev/null 2>&1; [ "$(hz "$(sget "$1" "$2")")" = "$(hz "$3")" ]; }
 hz() { _h=${1%%.*}; case "$_h" in ''|*[!0-9]*) echo 0 ;; *) echo "$_h" ;; esac; }
 # set_low <ns> <key> <value>: lower a refresh setting and record what to put back
@@ -86,6 +94,83 @@ set_low() {
 }
 
 # apply / keep the hot limits (also every tick while hot: the ROM or another keeper may raise them)
+# ------------------------------------------------ extras while hot (once per hot period unless noted)
+# HBG: up to 3 user apps that use the most CPU in the background (2 s sample, common/cpunow.sh) may not
+# run in the background (RUN_ANY_IN_BACKGROUND ignore) until it cools down; never the app on screen,
+# apps playing audio or protected / default / bound / essential apps (protected.list).
+# heat_bg.save: <pkg>|<mode before>
+HX_BG=0; HX_DX=0
+hot_bg() {
+  [ "$HBG" = 1 ] && [ "$HX_BG" = 0 ] || return 0
+  HX_BG=1
+  [ -f "$MODDIR/common/cpunow.sh" ] || return 0
+  _top=" $(tr '\n' ' ' < /dev/cpuset/top-app/cgroup.procs 2>/dev/null) "
+  _aud=" $(dumpsys audio </dev/null 2>/dev/null | grep 'state:started' | sed -n 's#.*u/pid:\([0-9]*\)/.*#\1#p' | sort -u | tr '\n' ' ') "
+  _hbn=0; _hbl=""
+  sh "$MODDIR/common/cpunow.sh" 2 </dev/null 2>/dev/null > "$HC_DATA/heat_bg.cpu"
+  while IFS='|' read -r _r _pc _pi _pu _pn <&3; do
+    [ "$_r" = R ] || continue
+    case "$_pu" in ''|*[!0-9]*) continue ;; esac
+    [ $((_pu % 100000)) -ge 10000 ] && [ $((_pu % 100000)) -lt 90000 ] || continue
+    [ "${_pc%.*}" -ge 20 ] 2>/dev/null || break
+    case "$_top" in *" $_pi "*) continue ;; esac
+    case "$_aud" in *" $_pu "*) continue ;; esac
+    # foreground service (navigation, workout tracking, a download you started): left alone
+    case "$(cmd activity get-uid-state "$_pu" </dev/null 2>/dev/null)" in [0-5]|[0-5]" "*|*FOREGROUND_SERVICE*|*TOP*|*PERSISTENT*) continue ;; esac
+    _pk=${_pn%%:*}
+    case "$_pk" in ''|*[!A-Za-z0-9._]*) continue ;; esac
+    grep -qxF "$_pk" "$HC_DATA/protected.list" 2>/dev/null && continue
+    grep -q "^$_pk|" "$BGSAVE" 2>/dev/null && continue
+    _cur=$(cmd appops get "$_pk" RUN_ANY_IN_BACKGROUND </dev/null 2>/dev/null)
+    case "$_cur" in *ignore*|*deny*) continue ;; esac
+    _om=$(echo "$_cur" | sed -n 's/.*: *\([a-z][a-z]*\).*/\1/p' | head -n 1)
+    case "$_om" in allow|default|foreground) ;; *) _om=default ;; esac
+    echo "$_pk|$_om" >> "$BGSAVE"
+    if cmd appops set "$_pk" RUN_ANY_IN_BACKGROUND ignore </dev/null >/dev/null 2>&1; then
+      _hbn=$((_hbn + 1)); _hbl="$_hbl${_hbl:+, }$_pk ${_pc%.*}%"
+    else
+      sed -i "/^$_pk|/d" "$BGSAVE" 2>/dev/null
+    fi
+    [ "$_hbn" -ge 3 ] && break
+  done 3< "$HC_DATA/heat_bg.cpu"
+  rm -f "$HC_DATA/heat_bg.cpu"
+  [ "$_hbn" -gt 0 ] && klog heat "Busy apps held" "no background running until it cools: $_hbl"
+}
+hot_bg_back() {
+  [ -s "$BGSAVE" ] || { rm -f "$BGSAVE"; return 0; }
+  _bk=""
+  while IFS='|' read -r _pk _om <&3; do
+    case "$_pk" in ''|*[!A-Za-z0-9._]*) continue ;; esac
+    case "$(cmd appops get "$_pk" RUN_ANY_IN_BACKGROUND </dev/null 2>/dev/null)" in
+      *ignore*) cmd appops set "$_pk" RUN_ANY_IN_BACKGROUND "${_om:-default}" </dev/null >/dev/null 2>&1 || _bk="$_bk$_pk|$_om
+" ;;
+    esac
+  done 3< "$BGSAVE"
+  if [ -n "$_bk" ]; then printf '%s' "$_bk" > "$BGSAVE"; else rm -f "$BGSAVE"; fi
+}
+# HDX: Android optimizes apps (dex2oat) on the charger, which heats; hot on the charger: that job is
+# cancelled once per hot period (Android plans it again by itself)
+hot_dex() {
+  [ "$HDX" = 1 ] && [ "$HX_DX" = 0 ] || return 0
+  saver_plugged || return 0
+  HX_DX=1
+  cmd package cancel-bg-dexopt-job </dev/null >/dev/null 2>&1 && klog heat "App optimizing stopped" "hot on the charger: Android's background app optimizing was cancelled, it runs again later"
+}
+# HSV: hot, screen off and on battery (pocket, sun): Battery Saver until it cools or the screen turns on
+screen_on() { dumpsys power </dev/null 2>/dev/null | grep -m 1 -qE 'mWakefulness=Awake|Display Power: state=ON'; }
+hot_saver() {
+  [ "$HSV" = 1 ] || return 0
+  if ! saver_plugged && ! screen_on; then saver_want heat 1; else saver_want heat 0; fi
+  saver_sync
+}
+hot_extra() { hot_bg; hot_dex; hot_saver; }
+hot_extra_back() {
+  HX_BG=0; HX_DX=0
+  hot_bg_back
+  [ -e "$SVD/saver.want.heat" ] && { saver_want heat 0; saver_sync; }
+  return 0
+}
+
 hot_apply() {
   # 1 when this call really lowered something: the hot log is only for a real change
   HAPPLIED=0
@@ -105,6 +190,14 @@ hot_apply() {
     [ "$_c" -gt "$_s" ] || continue
     wrf "$_n" "$_s" && { HAPPLIED=1; saved cpu "$_n" || echo "cpu|$_n|$_b|$_s" >> "$SAVE"; }
   done
+  [ "$NRH" = 1 ] && [ ! -e "$NRD/nr.want.heat" ] && nr_want heat 1
+  if [ "$NRH" = 1 ] && [ ! -f "$NRD/nr.applied" ]; then
+    nr_sync
+    case $? in
+      0) [ -s "$NRSAVE" ] && HAPPLIED=1 ;;
+      3) nr_want heat 0; NRH=0; klog heat "5G off not possible" "$(cut -d'|' -f2 "$NRUNSUP" 2>/dev/null | head -n 1)" ;;
+    esac
+  fi
   [ "$RR" -gt 0 ] || return 0
   if rr_alive; then
     # the touch keeper owns the rate: it caps every rate it sets at this value while the file is there
@@ -128,6 +221,9 @@ hot_apply() {
 # cooled down / stopping: put back what is still as this keeper left it
 hot_leave() {
   rm -f "$RRF"
+  hot_extra_back
+  # 5G back (unless the screen-off keeper still wants it off); a call or tethering: tried again later
+  [ -e "$NRD/nr.want.heat" ] && { nr_want heat 0; nr_sync; }
   HL_BACK=0
   [ -s "$SAVE" ] || { HL_MSG=""; return 0; }
   _hk=""; _hn=0; _hs=0
@@ -185,7 +281,7 @@ HOT=0; SINCE=0; NHOT=0
 # HLOG = 1 once "Battery hot" is in the log for this hot period: the matching cool-down / put-back
 # line is written only then (no "Cooled down" for a hot period that lowered nothing)
 HLOG=0
-hot_log() { klog heat "Battery hot" "$(fmt "$1"): big cores ${PCT}%$([ "$RR" -gt 0 ] && echo ", ${RR} Hz") until $(fmt "$COOL")"; HLOG=1; }
+hot_log() { klog heat "Battery hot" "$(fmt "$1"): big cores ${PCT}%$([ "$RR" -gt 0 ] && echo ", ${RR} Hz")$([ "$NRH" = 1 ] && [ -s "$NRSAVE" ] && echo ", 5G off") until $(fmt "$COOL")"; HLOG=1; }
 # state file: written when hot/cool changes and at most every 10 min otherwise (no write every tick)
 _nlast=0; _nhot=x
 note() {
@@ -235,13 +331,15 @@ while :; do
   _now=$(date +%s)
   if [ "$HOT" = 0 ]; then
     # values that were not accepted when it cooled down: try again
-    [ -s "$SAVE" ] && [ "$_t" -lt "$LIM" ] && hot_leave
+    { [ -s "$SAVE" ] || [ -s "$BGSAVE" ]; } && [ "$_t" -lt "$LIM" ] && hot_leave
+    [ "$NRH" = 1 ] && [ -s "$NRSAVE" ] && ! nr_wanted && nr_sync
     if [ "$_t" -ge "$LIM" ]; then
       HOT=1; SINCE=$_now; NHOT=$((NHOT + 1))
       HLOG=0
       hot_apply
       # only say "Battery hot" when the keeper really lowered something
       [ "$HAPPLIED" = 1 ] && hot_log "$_t"
+      hot_extra
     fi
   elif [ "$_t" -le "$COOL" ] && [ $((_now - SINCE)) -ge "$MINHOT" ]; then
     HOT=0
@@ -253,6 +351,7 @@ while :; do
     hot_apply
     # nothing was lowered at first (thermal was already lower), but now it is: say so once
     [ "$HLOG" = 0 ] && [ "$HAPPLIED" = 1 ] && hot_log "$_t"
+    hot_extra
   fi
   note "$_t"
   if [ "$HOT" = 1 ]; then sleep "$HSTEP"; else sleep "$STEP"; fi

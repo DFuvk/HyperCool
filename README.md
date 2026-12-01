@@ -1,142 +1,119 @@
-# HyperCool - Heat & Battery Fix
-
-![HyperCool](banner.jpg)
-
-KernelSU / Magisk module for Qualcomm and MediaTek phones. Less heat, less battery drain, longer battery life.
-Focused on battery life, not peak performance.
+<h1 align="center">HyperCool - Heat & Battery Fix</h1>
 
 <p align="center">
-  <a href="https://github.com/yudharn/HyperCool/releases"><img alt="Downloads" src="docs/badges/downloads.svg"></a>
-  <a href="https://github.com/yudharn/HyperCool/stargazers"><img alt="Stars" src="docs/badges/stars.svg"></a>
-  <img alt="Android 11+" src="docs/badges/android.svg" />
-  <a href="https://github.com/yudharn/HyperCool/releases/latest"><img alt="Latest release" src="docs/badges/release.svg"></a>
+  <img src="docs/hypercool-poster.jpg" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
 </p>
 
-Everything is configured via WebUI and applied on the next boot. Only lightweight keepers run in the background, and only when enabled.
+<p align="center">
+  <a href="https://github.com/yudharn/HyperCool/releases/latest"><img alt="Latest release" src="docs/badges/release.svg"></a>
+  <a href="https://github.com/yudharn/HyperCool/releases"><img alt="Downloads" src="docs/badges/downloads.svg"></a>
+  <img alt="Android 11+" src="docs/badges/android.svg" />
+  <a href="https://github.com/yudharn/HyperCool/stargazers"><img alt="Stars" src="docs/badges/stars.svg"></a>
+</p>
+
+<p align="center">
+  KernelSU / Magisk module for Qualcomm and MediaTek phones.<br>
+  Less heat while you game and charge, less drain while the screen is off.
+</p>
+
+<p align="center">
+  <img src="docs/hypercool-showcase.gif" alt="HyperCool WebUI showcase" width="100%" />
+</p>
+
+HyperCool is built for battery life, not peak performance. Everything is set in the WebUI, one switch per feature, and applied at the next boot. Turning a feature off, Revert or uninstalling puts the original values back. Features your phone does not support are skipped, and only a few small keepers run in the background, only for the features you turn on.
+
+## Install
+1. Download the zip from [Releases](https://github.com/yudharn/HyperCool/releases/latest).
+2. Flash it in KernelSU, KernelSU Next, APatch or Magisk, then reboot.
+3. Open the WebUI (Magisk: through MMRL or KsuWebUI), pick a Quick preset or your own switches, Save and reboot.
+
+Updates show up in the root manager through `update.json`. Changes per version: [CHANGELOG.md](CHANGELOG.md).
+
+## Features
+
+**Heat and charging**
+- Heat guard: lower big-core limit and refresh rate while the battery is hot; can also hold the busiest background apps, stop app optimizing on the charger and turn on Battery Saver with the screen off
+- Bypass Charging when hot, at a level or while gaming (Qualcomm and MediaTek), cooler charging with a current limit
+- Battery temperature warning that names the busiest app
+- Game battery mode: Android Game Mode with your own FPS cap and render resolution
+
+**CPU and GPU**
+- Big / little core, GPU and memory bus caps (with lock), GPU power collapse
+- Calmer CPU governor (WALT / schedutil), touch boost off, background apps on little cores, prime core parking (Qualcomm)
+- CPU keeper puts the caps back when the ROM undoes them
+
+**Screen off**
+- Adaptive screen-off profile, deep CPU sleep, UFS power saving
+- Keep Wi-Fi on; Location / Bluetooth, mobile data / NFC and 5G off after a few minutes (back at screen-on)
+- Hibernate background apps a few minutes after screen-off (protected, default and in-use apps skipped)
+- Wake lock hunter and alarm hunter
+- F2FS cleanup and app optimization once a week
+
+**Apps**
+- Keep important apps alive, restrict other user apps
+- Block apps in the background (exact alarms too, if you want), disable apps, hibernate never-used apps
+
+**Standby drain**
+- Cached app freezer, aggressive Doze, fewer alarms in Doze, GMS Doze, App Standby, Android's drain monitor, clean the not-optimized list
+- Wi-Fi / Bluetooth scanning off, Fast Pair off, slower screen-off Bluetooth scans, limited background location
+- Less stats, logging and telemetry; analytics, ad packages and Joyose off
+
+**Battery Saver and screen**
+- Stronger Battery Saver with auto level, night Battery Saver, staged low-battery mode, screen dimming
+- Refresh rate cap, adaptive refresh rate, lower rate for chosen apps, Smart Pixels, animation scale, lower resolution
+
+**Extras**
+- Scheduler, I/O and kernel tuning, balanced system defaults, MiGT / Metis / perfmgr off
+- RAM optimizer, multitasking profile, ZRAM size and compression
+- Faster network connections (TCP / BBR, for speed rather than battery)
+- Auto app cache clean, fewer background jobs, compact background apps when RAM is low
+
+**Home**
+- Quick presets: Recommended, Max battery, Cool gaming, Custom
+- Recent activity, keeper status, search
+- Battery check, battery history, idle drain, top battery use, wake sources, CPU use now, battery calibration
+- Bug report in one tap
 
 ## Screenshots
 
 <table align="center">
   <tr>
     <td align="center" valign="top">
-      <img src="docs/screenshots/home.png" alt="Home" width="200" /><br />
+      <img src="docs/screenshots/v2.5.0/home.jpg" alt="Home" width="200" /><br />
       <b>Home</b>
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/heat-control.png" alt="Heat control" width="200" /><br />
-      <b>Heat control</b>
+      <img src="docs/screenshots/v2.5.0/quick-presets.jpg" alt="Quick presets" width="200" /><br />
+      <b>Quick presets</b>
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/battery-drain.png" alt="Battery drain (kernel)" width="200" /><br />
-      <b>Battery drain (kernel)</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/protected-apps.png" alt="Protected and blocked apps" width="200" /><br />
-      <b>Protected apps</b>
+      <img src="docs/screenshots/v2.5.0/heat-charging.jpg" alt="Heat and charging" width="200" /><br />
+      <b>Heat and charging</b>
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/battery-calibration.png" alt="Battery calibration" width="200" /><br />
-      <b>Battery calibration</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/long-battery.png" alt="Long battery" width="200" /><br />
-      <b>Long battery</b>
+      <img src="docs/screenshots/v2.5.0/cpu-gpu.jpg" alt="CPU and GPU limits" width="200" /><br />
+      <b>CPU and GPU</b>
     </td>
   </tr>
   <tr>
     <td align="center" valign="top">
-      <img src="docs/screenshots/advanced.png" alt="Advanced and experimental" width="200" /><br />
-      <b>Advanced</b>
+      <img src="docs/screenshots/v2.5.0/battery-health.jpg" alt="Battery health" width="200" /><br />
+      <b>Battery health</b>
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/extra-kernel-tuning.png" alt="Extra kernel tuning" width="200" /><br />
-      <b>Extra kernel tuning</b>
+      <img src="docs/screenshots/v2.5.0/storage-cache.jpg" alt="Storage and app cache" width="200" /><br />
+      <b>Storage and app cache</b>
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/ram-management.png" alt="RAM management" width="200" /><br />
-      <b>RAM management</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/google-services.png" alt="Google services and telemetry" width="200" /><br />
-      <b>Google services</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/storage.png" alt="Storage" width="200" /><br />
-      <b>Storage</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/app-cache.png" alt="App cache and optimize apps" width="200" /><br />
+      <img src="docs/screenshots/v2.5.0/app-cache.jpg" alt="App cache and optimize apps" width="200" /><br />
       <b>App cache</b>
     </td>
-  </tr>
-  <tr>
     <td align="center" valign="top">
-      <img src="docs/screenshots/appearance-status.png" alt="Appearance and configuration" width="200" /><br />
-      <b>Tools</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/extra-power-saving.png" alt="Extra power saving" width="200" /><br />
-      <b>Extra power saving</b>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/battery-drain-system.png" alt="Battery drain (system)" width="200" /><br />
-      <b>Battery drain (system)</b>
+      <img src="docs/screenshots/v2.5.0/apps.jpg" alt="Protected and blocked apps" width="200" /><br />
+      <b>Apps</b>
     </td>
   </tr>
 </table>
-
-## Features
-`Every feature has its own switch in the WebUI. Changes apply at boot; turning a feature off (or uninstalling) restores the original values. Unsupported features are skipped.`
-
-**Heat control**
-- Big / little core, GPU and memory bus frequency caps (with lock), GPU power collapse
-- Calmer CPU governor (WALT / schedutil), kernel touch boost off
-- Background apps on little cores, prime core parking (Qualcomm)
-- CPU keeper: puts the caps back when the ROM undoes them
-- UI blur off and cooler charging
-- Heat guard (experimental): lower refresh rate and big-core limit while the battery is hot
-- Pause / bypass charging when hot, at a level or while gaming (charging switch, 0 mA current limit or charger input off; Qualcomm and MediaTek), battery temperature warning
-- Game battery mode: Android Game Mode with a 60 FPS cap and lower render resolution for games
-
-**Battery drain (kernel)**
-- Adaptive screen-off power profile, deep CPU sleep, UFS power saving
-- Fewer writeback wakeups, kernel debug off, kernel wakelock blocker
-- Screen-off: keep Wi-Fi on, Location / Bluetooth off, mobile data / NFC off (back on at screen-on)
-- Hibernate background apps a few minutes after the screen goes off (Protected, default and in-use apps are skipped), plus Hibernate apps now on Home
-- Screen-off drain check: drain per screen-off, alert when high, and the app that kept the phone awake
-- F2FS cleanup and app optimization (dex2oat) once a week with the screen off
-- Battery history: 48 h chart of level, temperature and screen-on / screen-off drain
-
-**Apps**
-- Keep important apps alive, restrict other user apps
-- Block apps in background, disable apps
-
-**Battery drain (system)**
-- Cached app freezer, aggressive Doze, GMS Doze, App Standby
-- Wi-Fi / BT scanning off, limited background location, network standby saving
-- Less stats, logging and telemetry; analytics, ad packages and Joyose off
-
-**Long battery**
-- Stronger Battery Saver with auto level, screen dimming, Smart Pixels
-- Refresh rate cap, adaptive refresh rate, animation scale, lower screen resolution
-
-**Extras**
-- Scheduler, I/O and common kernel tuning, balanced system defaults, MiGT / Metis off
-- Faster network connections (TCP / BBR; for speed, not battery)
-- RAM optimizer, multitasking profile, ZRAM size and compression
-- GMS ads / analytics freeze, log cleanup, vendor diagnostics off
-- Kernel power saving, Energy Aware Scheduler (C-state aware), idle USB / I2C / SPI power saving
-- Fewer background jobs, compact background apps when RAM is low
-- Auto app cache clean, on-demand app optimization, leftover app folder cleanup, boot notification
-
-**Home**
-- Search, Recent activity and Keeper status
-- Idle drain, battery check, battery history and battery calibration
-- Top battery use, Wake sources (with the apps holding wake locks), CPU use now
 
 ## Requirements
 - Android 11+
@@ -146,8 +123,8 @@ Everything is configured via WebUI and applied on the next boot. Only lightweigh
 ## Files
 - `/data/adb/hypercool/config.conf` settings
 - `/data/adb/hypercool/status.conf` last boot result
-- `/data/adb/hypercool/boot.log` log
-- `sh /data/adb/hypercool/restore.sh --all` restore every system change by hand
+- `/data/adb/hypercool/boot.log` boot log
+- `sh /data/adb/hypercool/restore.sh --all` puts every system change back by hand
 
 ## Credits
 - Frosty by Drsexo

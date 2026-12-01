@@ -1,6 +1,66 @@
 # Changelog
 
-> Current build: **v2.4.0 (240)**.
+> Current build: **v2.5.4 (254)**.
+
+## v2.5.4 (254)
+
+- Fixed: Bypass Charging no longer picks a charging switch while the battery is hot and the ROM already keeps the charging very slow (under 300 mA). There every switch looks like it stops the charging, so a wrong one could be kept: a switch found before, also on another kernel release, is used as it is, otherwise the check waits for the next tick.
+- Fixed: In Auto, a switch remembered as an input cut by an older check (format 2) is checked once more when the ROM had already cut the current down, so a real bypass is not missed.
+- New: Xiaomi `qcom-battery/smart_chg` as a bypass switch (write-only, verified by the charge current), tried once on phones that remembered the `mtbf_current` regulation.
+- Fixed: The current unit is read with `voltage_now` when `current_now` is small, so 12 mA is not taken for 12000 mA; the pause checks and the 150 mA bypass test use the right unit.
+- Changed: Bypass results are stored in format 3; write-only switches count as applied by the charge current instead of the read-back value.
+
+## v2.5.3 (253)
+
+- New: WebUI translations — Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese, alongside English. Pick one in Tools, Language; Automatic follows the phone's language. A text without a translation, or whose English changed since it was translated, stays in English.
+- Changed: The WebUI is split into `webroot/css/style.css`, `webroot/js` (app, theme, translations and feature data) and `webroot/lang/*.json`; `index.html` now holds only the markup.
+- Changed: Feature data, presets and the What's New notes moved to `webroot/js/data/`. Google Sans is a woff2 in `webroot/fonts/` with its OFL there.
+
+## v2.5.2 (252)
+
+- Fixed: Bypass Charging now uses a real bypass first, then the 0 mA current limit, and only then cuts the charger input. A switch that leaves the phone running on the battery is not taken as a bypass.
+- New: The bypass switch that passes the check is remembered and used right away at the next pause and after a reboot, without checking again; it is checked again after a kernel update, when another way is picked, or when it stops the charging (3 looks in a row).
+- New: Many more bypass nodes (Samsung, ASUS, Xiaomi, Google, LG, MediaTek, OPPO, Huawei and others), plus Xiaomi `mtbf_current` current regulation for kernels without a real bypass: the battery current is held near 0 mA while the charger powers the phone. Restore and uninstall put `mtbf_current` back to 0.
+- New: Bypass Charging has its own game list (`chg_pause_game_pkgs`); empty, it uses the Game battery mode list, or every installed game. Xiaomi night charging bypass starts from 80%.
+- Changed: Default pause temperature is 45 °C (was 40 °C); `chg_pause_how` gains `limit` (0 mA current limit only); the WebUI feature is named Bypass Charging.
+- Fixed: Cooler charging keeps the chosen current after a bypass or a replug instead of jumping above it; the battery keeper writes the level back.
+- Fixed: The health HAL is no longer moved to the background cpuset, so battery mA readings stay current in the status bar.
+
+## v2.5.0 (250)
+
+- New: Wake lock hunter (`wl_hunt`, `wl_hunt_min`) — an app holding a wake lock too long with the screen off loses it until screen-on. Never music, navigation, calls or protected apps.
+- New: Alarm hunter (`alarm_hunt`, `alarm_hunt_rate`) — apps waking the phone too often go to the rare bucket until opened. Clock, calendar and protected apps never.
+- New: Low-battery mode (`low_bat`) — Battery Saver, Data Saver, idle apps to rare and background closed in 4 steps as the battery runs low; all put back on the charger.
+- New: Night Battery Saver (`night_saver`) — Battery Saver between the hours you pick, on battery.
+- New: Heat guard extras — hold busy background apps (`heat_guard_bg`), stop app optimizing on the charger (`heat_guard_dex`), Battery Saver when hot with the screen off (`heat_guard_saver`).
+- New: Fewer alarms in Doze (`alarm_quota`), background drain monitor (`drain_monitor`), clean the not-optimized list (`dozewl_clean`), hibernate never-used apps (`app_hib`), Fast Pair off (`fastpair_off`), slower screen-off Bluetooth scans (`ble_soff`), exact alarms off in Block background apps (`bg_block_exact`).
+- New: Battery history shows hours at 40/45 °C and capacity measured from charges; Battery health adds learned capacity and state of health; drain line shows asleep %.
+- Changed: Heat guard and Cooler charging are no longer experimental.
+- Changed: GPU starts at its lowest level after idle (`gpu_idle_low`), perfmgr off, huge pages off, smaller trace buffer, MTU probing.
+- Changed: Quick presets moved under Recent activity; Max battery adds the new switches; Cool gaming retuned for games (GPU throttling off, no GPU/bus cap, bypass charging).
+- Changed: WebUI grouped by purpose with jump buttons, New tags, shorter explanations, HyperCool colour from the logo.
+- Changed: Recent activity and the bug report include the new features.
+- Fixed: "Applies after restart" stuck on Lower refresh rate for chosen apps.
+- No new keeper: everything runs in the existing keepers or once at boot.
+
+## v2.4.2 (242)
+
+- Fixed: Bluetooth and NFC are put back reliably after a screen-off. The radio restore read its save file on stdin, so a `settings get` inside the loop could consume the next line: the Bluetooth entry after Location and the NFC entry after mobile data were skipped, and the emptied save file lost them, leaving those radios off. The save files are now read on fd 3, so every entry is handled; the same fix covers the fallback used at boot, on Revert and when the module is disabled.
+- Fixed: Heat guard's `settings get` no longer reads the keeper's stdin.
+
+## v2.4.1 (241)
+
+- New: 5G off during screen-off and heat — off by default, Android 12 or newer. After the screen has been off for the minutes you pick (1–60), and / or while Heat guard cools the phone, 5G is switched off and 4G kept. Only the NR type is taken out of the SIM's allowed network types (the same setting as Settings > SIM); every other type is kept and read back. Never during a call or while the hotspot / USB tethering is on: it waits and tries again every minute. A network type you change yourself meanwhile is kept, and 5G comes back at screen-on, at cool-down, at boot, on Revert and on uninstall. New settings `nr_off`, `nr_off_soff`, `nr_off_min` and `nr_off_heat`.
+- New: Lower refresh rate for chosen apps — off by default. While one of the apps you list is on screen, the refresh rate is capped at the rate you pick (30–120 Hz, default 60, limited to the panel's modes in the WebUI). Works with Adaptive refresh rate, or on its own: then the rate the ROM had comes back when you leave the app. The app in front is checked on each touch and a moment after it, at most once a second, so watching a video costs nothing. Heat guard can still go lower. New settings `rr_app`, `rr_app_pkgs` and `rr_app_hz`.
+- New: Temperature warning says why — the warning now names the busiest app (CPU over 2 s, apps at 10% of a core or more, otherwise the busiest process at 25% or more), the GPU load (30% or more), the charging power in watts, the screen state and how fast it heated up. New setting `temp_warn_cause`.
+- New: Early temperature warning — off by default. Warns at 3 °C in 5 minutes from 4 °C below the limit instead of only at the limit; the next warning comes after it was 3 °C below where the early warning went out, and the limit still warns once more. New setting `temp_warn_rise`.
+- Changed: Heat guard's "Battery hot" line says "5G off" when the 5G trigger is active, and the module description reports "screen-off keeper running" when 5G off is the only screen-off feature that is on.
+- Changed: What's New shows this build, and the README lists the new options.
+- Fixed: 5G and the ROM refresh values left by a keeper that was killed are put back at boot, on Revert, when the module is disabled and on uninstall.
+- Fixed: wishes of keepers from before a boot are cleared, so 5G is not switched off on a stale wish.
+- Fixed: the screen-off keeper puts 5G back at screen-on even when a call or tethering blocked it earlier, and tries again until it succeeds.
+- Fixed: the refresh rate is written again when Heat guard's cap appears or goes, so the two keepers do not leave a stale value behind.
+- Fixed: an app-only refresh keeper stops when its own setting is turned off, and Keeper status shows its mode, the chosen app count and whether an app cap is active.
 
 ## v2.4.0 (240)
 

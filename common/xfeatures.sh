@@ -135,7 +135,9 @@ f_x_xiaomi_fw() {
     wn /sys/module/metis/parameters/mi_link_enable 0
     wn /sys/module/metis/parameters/mi_switch_enable 0
   fi
-  fin x_xiaomi_fw "MiGT/Metis boost frameworks off" "MiGT/Metis not present on this device"
+  # Xiaomi perfmgr.ko (frame / touch boosts); the MediaTek /proc/perfmgr is a different thing
+  [ -f /sys/module/perfmgr/parameters/perfmgr_enable ] && wn /sys/module/perfmgr/parameters/perfmgr_enable 0
+  fin x_xiaomi_fw "MiGT/Metis/perfmgr boost frameworks off" "MiGT/Metis/perfmgr not present on this device"
 }
 
 # ================================================================ MORE: RAM
@@ -507,6 +509,15 @@ f_x_vm_lite() {
   [ -e /proc/sys/vm/page-cluster ] && wn /proc/sys/vm/page-cluster 0 && _d="swap read-ahead off"
   [ -e /proc/sys/vm/compaction_proactiveness ] && wn /proc/sys/vm/compaction_proactiveness 0 && \
     _d="${_d:+$_d, }proactive compaction off"
+  # transparent huge pages: khugepaged stops scanning and merging memory in the background
+  _th=/sys/kernel/mm/transparent_hugepage
+  if [ -f "$_th/enabled" ]; then
+    _tok=1
+    case "$(rd "$_th/enabled")" in *"[never]"*) ;; *) wn "$_th/enabled" never || _tok=0 ;; esac
+    [ -f "$_th/defrag" ] && case "$(rd "$_th/defrag")" in *"[never]"*) ;; *) wn "$_th/defrag" never || _tok=0 ;; esac
+    [ -f "$_th/khugepaged/defrag" ] && { wn "$_th/khugepaged/defrag" 0 || _tok=0; }
+    [ "$_tok" = 1 ] && _d="${_d:+$_d, }huge pages off"
+  fi
   fin x_vm_lite "$_d"
 }
 

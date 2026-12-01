@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Yudharn
+// HyperCool WebUI: What's new, per version
+var HC = window.HC || (window.HC = {});
+(function () {
+  'use strict';
+  HC.NEWS = {
+    '2.3.7': [
+      ['Background app hibernation', 'User apps and preinstalled apps with launcher icons can now be stopped a few minutes after the screen turns off. Charging, protected, in-use, alarm-clock, and system-critical apps are skipped.'],
+      ['Android background work', 'Background apps on little cores now also limits Android\'s own background work (sync, backup, media scan).'],
+      ['Faster network connections', 'The new name of Network stack tuning. The TCP part of Common kernel tuning moved here. It is made for speed, not battery.']
+    ],
+    '2.4.0': [
+      ['Hibernate background apps', 'Off by default. After a few minutes with the screen off, background apps, including eligible preinstalled apps, can be stopped. Charging, protected, in-use, alarm-clock, and system-critical apps are skipped.'],
+      ['Hibernate apps now', 'Run hibernation manually from Home. Choose Stop the app or Close background processes only, and review the apps and skipped counts before continuing.'],
+      ['Background and network tuning', 'Android background work now has its own CPU scheduling limits, while Faster network connections includes the TCP tuning from Common kernel tuning.'],
+      ['HyperCool (Glacier) colour', 'The original HyperCool accent is back in Settings, Colors.'],
+      ['Clearer recent activity', 'Apps show by name, hibernation status is included, and the last measured screen-off drain stays visible until a new value is ready.'],
+      ['Game battery mode', 'Off by default. Games get Android\'s battery mode with a 60 FPS cap and a lower render resolution, so they run cooler.'],
+      ['Bypass Charging', 'Off by default. Charging pauses at the temperature or level you pick, or while a game is open, and the charger powers the phone instead. Kernels without a charging switch get bypass through a 0 mA charge current. Qualcomm and MediaTek.'],
+      ['Battery history and temperature warning', 'Off by default. A 48 h chart of level, temperature and screen-on / screen-off drain on Home, and a notification when the battery gets too hot.'],
+      ['Leftover app folders', 'A new one-shot action finds Android/data and Android/obb folders of uninstalled apps, shows them and deletes them when you confirm.'],
+      ['Memory bus frequency cap', 'Off by default, Qualcomm. The RAM and system cache bus stays below its top speed for less heat under heavy load, with a lock.'],
+      ['Lower screen resolution', 'Off by default. The whole screen is drawn at 90, 80 or 75% with the same sizes; the old values come back when off.'],
+      ['C-state aware scheduler', 'Energy Aware Scheduler now also prefers cores that are awake or lightly asleep, on kernels that have it.'],
+      ['Charge limit ~80% removed', 'The night charging limit and its keeper are gone. Use Hold the battery at in Bypass Charging instead. A limit set by an older version is released at the next boot.']
+    ],
+    '2.4.1': [
+      ['5G off during screen-off and heat', 'Off by default, Android 12 or newer. The phone uses 4G while the screen is off or while Heat guard cools it, then goes back to 5G. Never during a call or tethering.'],
+      ['Lower refresh rate for chosen apps', 'Off by default. Video, reading or map apps you pick run at 60 Hz while they are on screen, with or without Adaptive refresh rate.'],
+      ['Temperature warning says why', 'The warning now names the busiest app, the GPU load, the charging power and how fast it heated up. It can also warn earlier when the battery heats up fast.']
+    ],
+    '2.4.2': [
+      ['Bluetooth and NFC come back reliably', 'After a screen-off, Bluetooth or NFC could stay off: the restore read its save file on stdin, so a skipped entry was lost when the file was emptied. Every saved radio is put back now, also at boot, on Revert and when the module is disabled.']
+    ],
+    '2.5.0': [
+      ['Wake lock and alarm hunters', 'Off by default. An app that keeps the phone awake for long with the screen off loses its wake lock until the screen turns on, and apps that wake the phone with alarms many times an hour are slowed down until you open them.'],
+      ['Heat guard does more', 'Heat guard and Cooler charging are no longer experimental. While hot, Heat guard can also hold the busiest background apps, stop Android’s app optimizing on the charger and turn on Battery Saver when the screen is off.'],
+      ['Low-battery mode and night Battery Saver', 'Off by default. Saving gets stronger in four steps as the battery runs low (Battery Saver, Data Saver, idle apps, background closed), and Battery Saver can turn on by itself at night.'],
+      ['Less background drain', 'New switches: fewer alarms in Doze, Android’s background drain monitor, cleaning the not-optimized list, hibernating never-used apps, Fast Pair scanning off and slower Bluetooth scans with the screen off. Block background apps can take exact alarms away too.'],
+      ['Battery health and history', 'Battery history now shows the hours spent at 40 °C and 45 °C over 7 days and the capacity measured from your charges. Battery health adds Android’s learned capacity and state of health where the ROM gives them. The screen-off drain line says how much of the time the phone really slept.'],
+      ['GPU, Xiaomi boosts and kernel', 'GPU power collapse starts the GPU at its lowest level after idle, and the Xiaomi framework tweak also turns off the perfmgr boost where it exists. Less background memory work also turns off huge-page merging, Turn off kernel debug gives the trace buffer back to RAM, and Faster network connections adds MTU probing.'],
+      ['HyperCool colour', 'The HyperCool colour in Settings, Colors now matches the logo (a plum accent with a pink snowflake) and sits at the top of the list.'],
+      ['Quick presets', 'Now right under Recent activity. Max battery adds the new standby switches and Low-battery mode; Cool gaming gives games full GPU speed (throttling off, no GPU or bus cap) with bypass charging. Both keep your own choices for Heat guard, Night saver and the hunters.'],
+      ['Easier to find your way', 'Features are grouped by what they do: Heat and charging, CPU and GPU limits, Deep sleep, Screen off, Apps, Standby drain, Battery Saver, Screen and more. Tap a group name at the top of a page to jump there. New features carry a New tag until you open them, and long explanations are shorter.'],
+      ['Bug report', 'Now also has Heat guard, the wake lock and alarm hunters, Battery Saver and low-battery mode, heat hours, measured capacity and the new standby switches.'],
+      ['Recent activity', 'Shows what the wake lock and alarm hunters, the busy-app hold of Heat guard, Low-battery mode and Night Battery Saver did, with app names and a Block in background button for the apps the hunters caught.'],
+      ['Fixed', '“Applies after restart” no longer stays on Lower refresh rate for chosen apps (and similar options) after a restart.']
+    ],
+    '2.5.2': [
+      ['Bypass Charging fixed', 'A real bypass is used first, then the 0 mA current limit, and only then the charger input cut. The switch that works is checked once and remembered. More phones are supported, and Xiaomi phones without a real bypass keep the battery near 0 mA. Default pause temperature is now 45 °C.'],
+      ['Game list for bypass', 'Bypass Charging has its own list of games. Empty, it uses the Game battery mode list.'],
+      ['Cooler charging stays at your level', 'The charge current no longer jumps above your limit after a bypass or a replug.'],
+      ['Battery readings on time', 'The mA reading in the status bar refreshes on time again.']
+    ],
+    '2.5.4': [
+      ['Bypass Charging on a hot battery', 'The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.'],
+      ['More languages', 'Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.']
+    ]
+  };
+})();
