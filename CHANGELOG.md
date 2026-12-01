@@ -1,6 +1,16 @@
 # Changelog
 
-> Current build: **v2.5.0 (250)**.
+> Current build: **v2.5.2 (252)**.
+
+## v2.5.2 (252)
+
+- Fixed: Bypass Charging now uses a real bypass first, then the 0 mA current limit, and only then cuts the charger input. A switch that leaves the phone running on the battery is not taken as a bypass.
+- New: The bypass switch that passes the check is remembered and used right away at the next pause and after a reboot, without checking again; it is checked again after a kernel update, when another way is picked, or when it stops the charging (3 looks in a row).
+- New: Many more bypass nodes (Samsung, ASUS, Xiaomi, Google, LG, MediaTek, OPPO, Huawei and others), plus Xiaomi `mtbf_current` current regulation for kernels without a real bypass: the battery current is held near 0 mA while the charger powers the phone. Restore and uninstall put `mtbf_current` back to 0.
+- New: Bypass Charging has its own game list (`chg_pause_game_pkgs`); empty, it uses the Game battery mode list, or every installed game. Xiaomi night charging bypass starts from 80%.
+- Changed: Default pause temperature is 45 °C (was 40 °C); `chg_pause_how` gains `limit` (0 mA current limit only); the WebUI feature is named Bypass Charging.
+- Fixed: Cooler charging keeps the chosen current after a bypass or a replug instead of jumping above it; the battery keeper writes the level back.
+- Fixed: The health HAL is no longer moved to the background cpuset, so battery mA readings stay current in the status bar.
 
 ## v2.5.0 (250)
 

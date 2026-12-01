@@ -32,11 +32,28 @@ WCAUSE=${10:-1}; WRISE=${11:-0}
 # low-battery mode: <on 0|1> <stage 1 level %> <stages used, e.g. 1234>; night saver: <HHMM-HHMM or 0>
 LBON=${12:-0}; LBT1=${13:-20}; LBST=${14:-1234}; NSV=${15:-0}
 for _a in "$PAUSE" "$PT" "$PL" "$HIST" "$WARN" "$WT" "$GAME" "$GSCR" "$WCAUSE" "$WRISE" "$LBON" "$LBT1"; do case "$_a" in ''|*[!0-9]*) exit 1 ;; esac; done
-case "$HOW" in auto|bypass|cut) ;; *) HOW=auto ;; esac
+case "$HOW" in auto|bypass|limit|cut) ;; *) HOW=auto ;; esac
 PIDF=$HC_DATA/bat_watch.pid
 STATE=$HC_DATA/bat_watch.state
 SAVE=$HC_DATA/batp.save
 NODEF=$HC_DATA/batp.node
+# Xiaomi night charging holds the battery at 80%: under it the charging goes on, so it is a bypass
+# from 80% only. Under 80% the known switch for that case is kept apart (batp.node2)
+NODEL=$HC_DATA/batp.node2; KF=$NODEF; PKF=$NODEF
+NCN=$HC_SYS/class/qcom-battery/night_charging; NCL=${HC_NCL:-80}
+# Xiaomi charger drivers (POCO F5 and others) without a real bypass: mtbf_current (mA) sets the charge
+# current for about a minute. Kept rewritten and corrected from the measured current, the battery
+# current stays near 0 mA while the charger powers the phone. Only used when it passes its check, after
+# every bypass switch and current limit, before the input cut.
+# batp.reg: <value>|<slope x1000>|<sign of a charging current_now: -1 or 1>|<units per mA: 1 or 1000>
+MTB=$HC_SYS/class/qcom-battery/mtbf_current; REGF=$HC_DATA/batp.reg; RA=0; RM=1000; RSG=-1; RCU=1000
+REGOK=0; [ -e "$MTB" ] && REGOK=1
+reg_load() {
+  RM=$(cut -d'|' -f2 "$REGF" 2>/dev/null); RSG=$(cut -d'|' -f3 "$REGF" 2>/dev/null); RCU=$(cut -d'|' -f4 "$REGF" 2>/dev/null)
+  case "$RM" in ''|*[!0-9]*) RM=1000 ;; esac; [ "$RM" -ge 50 ] || RM=1000
+  case "$RSG" in -1|1) ;; *) RSG=-1 ;; esac
+  case "$RCU" in 1|1000) ;; *) RCU=1000 ;; esac
+}
 GAMEF=$HC_DATA/batp.games
 CSV=$HC_DATA/bat_hist.csv
 STEP=${HC_BSTEP:-20}; ISTEP=${HC_BSTEP_IDLE:-60}; LSTEP=${HC_BSTEP_LIM:-5}; HSTEP=${HC_BHIST:-300}
@@ -83,22 +100,45 @@ bypass|$HC_SYS/devices/virtual/oplus_chg/battery/mmi_charging_enable|1|0
 bypass|$HC_SYS/devices/platform/soc/soc:oplus,chg_intf/oplus_chg/battery/mmi_charging_enable|1|0
 bypass|$HC_SYS/devices/platform/soc/soc:oplus,chg_intf/oplus_chg/battery/chg_enable|1|0
 bypass|$HC_SYS/devices/platform/soc/soc:google,charger/charge_disable|0|1
-bypass|$HC_SYS/kernel/nubia_charge/charger_bypass|0|1
+bypass|$HC_SYS/kernel/nubia_charge/charger_bypass|off|on
 bypass|$HC_SYS/devices/platform/lge-unified-nodes/charging_enable|1|0
 bypass|$HC_SYS/devices/platform/charger/tran_aichg_disable_charger|0|1
 bypass|$HC_SYS/devices/platform/battery/CCIChargerSwitch|1|0
 bypass|$BP/smb1357_disable_chrg|0|1
+bypass|$PS/battery/charge_behaviour|auto|inhibit-charge
+bypass|$PS/battery/charging_state|enabled|disabled
+bypass|$PS/battery/charger_control|1|0
+bypass|$PS/battery/disable_charging|0|1
+bypass|$PS/battery/enable_charging|1|0
+bypass|$PS/battery/ChargerEnable|1|0
+bypass|$HC_SYS/devices/platform/battery/ChargerEnable|1|0
+bypass|$PS/battery/hmt_ta_charge|1|0
+bypass|$PS/battery/bd_trickle_cnt|0|1
+bypass|$PS/battery/restricted_charging|0|1
+bypass|$HC_SYS/class/qcom-battery/batt_protect_en|0|1
+bypass|$HC_SYS/class/battchg_ext/charge_disable|0|1
+bypass|$HC_SYS/class/asuslib/charger_limit_en|0|1
+bypass|$HC_SYS/devices/platform/lge-unified-nodes/charging_completed|0|1
+bypass|$HC_SYS/kernel/debug/google_charger/chg_suspend|0|1
+bypass|$HC_SYS/module/qpnp_adaptive_charge/parameters/blocking|0|1
 limit|$PS/battery/constant_charge_current|@|0
 limit|$PS/battery/fast_charge_current|@|0
 limit|$PS/battery/thermal_input_current|@|0
 limit|$PS/battery/charge_control_limit|@|@max
+limit|$PS/charger/charge_control_limit|@|@max
+limit|$PS/battery/siop_level|@|0
+reg|$HC_SYS/class/qcom-battery/mtbf_current|@|R
 cut|$PS/battery/input_suspend|0|1
 cut|$HC_SYS/class/qcom-battery/input_suspend|0|1
 cut|$BP/mtk_battery_cmd/en_power_path|1|0
 cut|$PS/battery/battery_input_suspend|0|1
 cut|$HC_SYS/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger/force_charger_suspend|0|1
 cut|$HC_SYS/class/asuslib/charging_suspend_en|0|1
-cut|$HC_SYS/kernel/debug/google_charger/input_suspend|0|1"
+cut|$HC_SYS/kernel/debug/google_charger/input_suspend|0|1
+cut|$HC_SYS/class/battchg_ext/input_suspend|0|1
+cut|$PS/main/input_suspend|0|1
+cut|$PS/usb/input_suspend|0|1
+cut|$HC_SYS/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:mmi,qti-glink-charger/force_usb_suspend|0|1"
 GL=$(grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$' "$GAMEF" 2>/dev/null | tr '\n' ' ')
 [ -n "$GL" ] || GAME=0
 
@@ -181,6 +221,28 @@ wr() {
   chmod u+w "$1" 2>/dev/null
   { echo "$2" > "$1"; } 2>/dev/null
 }
+# battery current as a signed number in mA (current_now is uA on most kernels, mA on some; a charging
+# current read just before the switch tells which: "cur_unit <raw while charging>" sets CU)
+CU=1000
+cur_unit() { _cr=${1#-}; case "$_cr" in ''|*[!0-9]*) return ;; esac; if [ "$_cr" -gt 20000 ]; then CU=1000; elif [ "$_cr" -ge 50 ]; then CU=1; fi; }
+cur_ma() { _cr=$(rd "$PS/battery/current_now"); case "${_cr#-}" in ''|*[!0-9]*) return 1 ;; esac; echo $((_cr / CU)); }
+# the switch stopped the charging but the phone now runs on the battery: 250 mA or more still flows
+# (out of the battery: no_charge already made sure it does not go in), in two readings. A real bypass
+# leaves the battery at about 0 mA. $1 = current (mA) while charging, only to know the unit is right
+drains() {
+  case "${1#-}" in ''|*[!0-9]*) return 1 ;; esac
+  [ "${1#-}" -ge 50 ] || return 1
+  _dh=0; _di=0
+  # up to 3 readings, 2 s apart; a reading that fails is just not counted
+  while [ "$_di" -lt 3 ] && [ "$_dh" -lt 2 ]; do
+    [ "$_di" -gt 0 ] && sleep 2
+    _di=$((_di + 1))
+    _dc=$(cur_ma) || continue
+    # some kernels give the current without a sign: the size alone decides
+    [ "${_dc#-}" -ge "${2:-250}" ] && _dh=$((_dh + 1))
+  done
+  [ "$_dh" -ge 2 ]
+}
 # same <value read> <value>: a node that reads back in another format (some /proc switches print a
 # text) counts as the same, the battery status decides then
 same() {
@@ -191,25 +253,162 @@ same() {
 
 # ---------------------------------------------------------------- charging pause
 PAUSED=0; PNODE=""; PNORM=""; PVAL=""; PKIND=""; PSINCE=0; PWHY=""; NPAUSE=0; POK=$PAUSE; BAD=" "
+# ---------------------------------------------------------------- Cooler charging level
+# the charger thermal level Cooler charging set at boot: put back while charging when something sets a
+# looser one (a lower number: mi_thermald, the charger driver after a replug, the end of a pause).
+# A stricter level (higher number, mi_thermald when hot) is left alone
+CCN=$PS/battery/charge_control_limit
+CCL=$(cat "$HC_DATA/charge_cool.level" 2>/dev/null); case "$CCL" in ''|*[!0-9]*) CCL="" ;; esac
+[ -e "$CCN" ] || CCL=""
+cc_tick() {
+  [ -n "$CCL" ] || return 0
+  plugged || return 0
+  cal && return 0
+  # the pause itself uses this node now
+  [ "$PAUSED" = 1 ] && [ "$PNODE" = "$CCN" ] && return 0
+  _cv=$(rd "$CCN"); case "$_cv" in ''|*[!0-9]*) return 0 ;; esac
+  [ "$_cv" -lt "$CCL" ] && wr "$CCN" "$CCL"
+  return 0
+}
+
+# CUTLIKE: switches named bypass / limit that, here, left the phone running on the battery
+CUTLIKE=" "
+PMISS=0
+GLOW=0
 PLOGGED=""; CUTWAIT=0; HT=0; HTS=0; HLV=0; HG=0; GNAME=""; NGAME=0
 # candidates in the order to try: the switch that worked before first. $1 = 1: no input cut
 cands() {
-  _k=$(cut -d'|' -f2 "$NODEF" 2>/dev/null)
+  _k=$(cut -d'|' -f2 "$KF" 2>/dev/null)
   # auto: a remembered cut switch does not go ahead of the bypass ones (it is the last resort)
-  [ "$HOW" = auto ] && [ "$(cut -d'|' -f1 "$NODEF" 2>/dev/null)" = cut ] && _k=""
+  [ "$HOW" = auto ] && [ "$(cut -d'|' -f1 "$KF" 2>/dev/null)" = cut ] && _k=""
   { [ -n "$_k" ] && echo "$NODES" | grep -F "|$_k|"; echo "$NODES"; } | awk -F'|' -v h="$HOW" -v nc="${1:-0}" '
-    !s[$2]++ && (h == "auto" || (h == "bypass" && $1 != "cut") || h == $1) && !(nc == 1 && $1 == "cut") { print }'
+    !s[$2]++ && (h == "auto" || (h == "bypass" && $1 != "cut") || h == $1 || (h == "limit" && $1 == "reg")) && !(nc == 1 && $1 == "cut") { print }'
+}
+# batp.node: <kind>|<node>|ok|<way picked>|2|<kernel release> once a switch passed the full check. It
+# is then used at once at every pause, with no check (only that the value took). Another way picked
+# in the settings, a new kernel or a switch that no longer stops the charging (pause_tick) start the
+# full check again
+# battery charge current in mA, positive while charging (sign and unit found by reg_try)
+chg_ma() { _x=$(rd "$PS/battery/current_now"); case "${_x#-}" in ''|*[!0-9]*) return 1 ;; esac; echo $((RSG * _x / RCU)); }
+# mean charge current over $1 s while $2 is written to mtbf_current every second
+reg_avg() {
+  _ri=0; _rs=0; _rn=0
+  while [ "$_ri" -lt "$1" ]; do
+    wr "$MTB" "$2"; sleep 1; _ri=$((_ri + 1))
+    _rc=$(chg_ma) && { _rs=$((_rs + _rc)); _rn=$((_rn + 1)); }
+  done
+  [ "$_rn" -gt 0 ] || return 1
+  echo $((_rs / _rn))
+}
+# measure how the charge current follows mtbf_current, set it for about 0 mA and check that it holds:
+# prints <value>|<slope x1000>, or fails (the value before is put back)
+reg_try() {
+  # the sign and unit of a charging current_now (200 mA at least), read before any switch was tried
+  _x=$R0X; case "${_x#-}" in ''|*[!0-9]*) return 1 ;; esac
+  if [ "${_x#-}" -gt 20000 ]; then RCU=1000; else RCU=1; fi
+  [ $((${_x#-} / RCU)) -ge 200 ] || return 1
+  if [ "$_x" -lt 0 ]; then RSG=-1; else RSG=1; fi
+  # 0 = no limit, the driver's own value. Anything else here was left by another tool or an older
+  # keeper: never taken as the normal value, or the charging would stay limited after the pause
+  _ro=0
+  echo "$MTB|$_ro|600|reg" > "$SAVE"
+  _r1=$(reg_avg 8 600) && _r2=$(reg_avg 8 1200) || { wr "$MTB" "$_ro"; rm -f "$SAVE"; return 1; }
+  _rm=$(( (_r2 - _r1) * 1000 / 600 ))
+  # the current does not follow it: no use here
+  [ "$_rm" -ge 50 ] || { wr "$MTB" "$_ro"; rm -f "$SAVE"; return 1; }
+  _rv=$((600 - _r1 * 1000 / _rm)); [ "$_rv" -lt 1 ] && _rv=1; [ "$_rv" -gt 3000 ] && _rv=3000
+  _ra=$(reg_avg 6 "$_rv") || _ra=999
+  _re=$((0 - _ra)); if [ "$_re" -gt 40 ] || [ "$_re" -lt -40 ]; then
+    _rv=$((_rv + _re * 1000 / _rm)); [ "$_rv" -lt 1 ] && _rv=1; [ "$_rv" -gt 3000 ] && _rv=3000
+    _ra=$(reg_avg 6 "$_rv") || _ra=999
+  fi
+  if [ "${_ra#-}" -gt 150 ] || [ "$(bstatus)" = Discharging ]; then wr "$MTB" "$_ro"; rm -f "$SAVE"; return 1; fi
+  echo "$MTB|$_ro|$_rv|reg" > "$SAVE"; echo "$_rv|$_rm|$RSG|$RCU" > "$REGF"
+  echo "$_ro|$_rv|$_rm"
+}
+# while paused on it: written again every tick, corrected when the current is 40 mA off 0
+reg_tick() {
+  wr "$PNODE" "$PVAL"
+  _rc=$(chg_ma) || return 0
+  RA=$(( (RA * 2 + _rc) / 3 ))
+  _re=$((0 - RA))
+  if [ "$_re" -gt 40 ] || [ "$_re" -lt -40 ]; then
+    # up slowly (150 a step), down fast (500): too much charge current is what heats
+    _rs=$((_re * 700 / RM)); [ "$_rs" -gt 150 ] && _rs=150; [ "$_rs" -lt -500 ] && _rs=-500
+    _rv=$((PVAL + _rs)); [ "$_rv" -lt 1 ] && _rv=1; [ "$_rv" -gt 3000 ] && _rv=3000
+    if [ "$_rv" != "$PVAL" ]; then PVAL=$_rv; wr "$PNODE" "$PVAL"; echo "$PNODE|$PNORM|$PVAL|reg" > "$SAVE"; fi
+  fi
+}
+# night charging can not hold the battery now (under 80%)
+gate() {
+  [ "$HOW" != cut ] && [ -e "$NCN" ] || return 1
+  case "$BAD" in *" $NCN "*) return 1 ;; esac
+  _gl=$(level) || return 1
+  [ "$_gl" -lt "$NCL" ]
+}
+known() {
+  [ "$(cut -d'|' -f3-5 "$KF" 2>/dev/null)" = "ok|$HOW|2" ] || return 1
+  [ "$(cut -d'|' -f6- "$KF" 2>/dev/null)" = "$(uname -r 2>/dev/null)" ] || return 1
+  _rk=$(cut -d'|' -f1 "$KF"); _rn=$(cut -d'|' -f2 "$KF")
+  [ -n "$_rn" ] && [ -e "$_rn" ] || return 1
+  case "$BAD" in *" $_rn "*) return 1 ;; esac
+  return 0
+}
+known_on() {
+  known || return 1
+  [ "${1:-0}" = 1 ] && [ "$_rk" = cut ] && return 1
+  if [ "$_rk" = reg ]; then
+    [ "$REGOK" = 1 ] || return 1
+    _rv=$(cut -d'|' -f1 "$REGF" 2>/dev/null)
+    case "$_rv" in ''|*[!0-9]*) return 1 ;; esac
+    reg_load
+    _nv=0
+    echo "$_rn|$_nv|$_rv|reg" > "$SAVE"
+    wr "$_rn" "$_rv" || { rm -f "$SAVE"; return 1; }
+    PKIND=reg; PNODE=$_rn; PNORM=$_nv; PVAL=$_rv; PKF=$KF; RA=0
+    PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1)); PMISS=0
+    return 0
+  fi
+  _ln=$(echo "$NODES" | grep -F "|$_rn|" | head -n 1); [ -n "$_ln" ] || return 1
+  _nv=$(echo "$_ln" | cut -d'|' -f3); _pv=$(echo "$_ln" | cut -d'|' -f4); _cur=$(rd "$_rn")
+  if [ "$_nv" = @ ]; then
+    case "$_cur" in ''|*[!0-9]*) return 1 ;; 0) [ "$_pv" = @max ] || return 1 ;; esac
+    _nv=$_cur
+  fi
+  if [ "$_pv" = @max ]; then
+    _mx=$(rd "${_rn}_max"); case "$_mx" in ''|*[!0-9]*) return 1 ;; esac
+    _pv=$((_mx - 1)); [ "$_nv" -ge "$_pv" ] && return 1
+  fi
+  case "$_cur" in *[!0-9\ ]*) ;; *) same "$_cur" "$_pv" && return 1 ;; esac
+  echo "$_rn|$_nv|$_pv|$_rk" > "$SAVE"
+  wr "$_rn" "$_pv" && same "$(rd "$_rn")" "$_pv" || { wr "$_rn" "$_nv"; rm -f "$SAVE"; return 1; }
+  PKIND=$_rk; PNODE=$_rn; PNORM=$_nv; PVAL=$_pv; PKF=$KF
+  PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1)); PMISS=0
+  return 0
 }
 pause_on() {
   echo "$NODES" | while IFS='|' read -r _ki _n _nv _pv; do [ -e "$_n" ] && echo x; done | grep -q x || return 1
+  KF=$NODEF; gate && KF=$NODEL
+  known_on "$1" && return 0
+  # the full check found only a cut (Auto tries the bypass switches first): no bypass for games
+  [ "${1:-0}" = 1 ] && [ "$HOW" != cut ] && known && [ "$_rk" = cut ] && return 2
   _cl=$(cands "$1")
+  # the charging current now, to tell a real bypass from a switch that only stops the charging
+  _rc=$(rd "$PS/battery/current_now"); R0X=$_rc; cur_unit "$_rc"; _c0=$(cur_ma) || { sleep 1; _c0=$(cur_ma); }
   _tmp=$(echo "$_cl" | while IFS='|' read -r _ki _n _nv _pv; do
     [ -n "$_n" ] && [ -e "$_n" ] || continue
-    case "$BAD" in *" $_n "*) continue ;; esac
+    case "$BAD$CUTLIKE" in *" $_n "*) continue ;; esac
+    [ "$_n" = "$NCN" ] && gate && continue
+    if [ "$_ki" = reg ]; then
+      [ "$REGOK" = 1 ] || continue
+      if _rr=$(reg_try); then echo "ok|reg|$_n|${_rr%%|*}|$(echo "$_rr" | cut -d'|' -f2)"; break; fi
+      echo "bad|$_n"; continue
+    fi
     _cur=$(rd "$_n")
     if [ "$_nv" = @ ]; then
-      # a current / level limit: what it is now comes back afterwards; already 0 = the ROM limits it
-      case "$_cur" in ''|*[!0-9]*|0) continue ;; esac
+      # a current / level limit: what it is now comes back afterwards. A current at 0 = the ROM limits
+      # it; a charger level (charge_control_limit) at 0 is just no limit
+      case "$_cur" in ''|*[!0-9]*) continue ;; 0) [ "$_pv" = @max ] || continue ;; esac
       _nv=$_cur
     fi
     if [ "$_pv" = @max ]; then
@@ -229,30 +428,55 @@ pause_on() {
       if no_charge; then _hit=$((_hit + 1)); [ "$_hit" -ge 2 ] && { _okp=1; break; }; else _hit=0; fi
       sleep 2; _i=$((_i + 1))
     done
-    # a switch that left the battery discharging cut the charger input, whatever its name says;
-    # while gaming that is not wanted (the battery would run down on the charger)
-    if [ "$_okp" = 1 ] && [ "$(bstatus)" = Discharging ]; then
-      _ki="cut"
-      [ "${1:-0}" = 1 ] && _okp=0
+    # a switch that left the battery discharging cut the charger input or only stopped the charging,
+    # whatever its name says: the phone runs on the battery. Auto and Bypass only look on for a real
+    # bypass or current limit first (Auto keeps it as the last resort); while gaming it is never used
+    # (OPPO / realme show "Discharging" in a real bypass too: the current decides, 100 mA there)
+    _dt=250; [ "$(bstatus)" = Discharging ] && _dt=100
+    if [ "$_okp" = 1 ] && [ "$_ki" != cut ] && drains "$_c0" "$_dt"; then
+      if [ "$HOW" = cut ]; then
+        _ki="cut"
+      else
+        wr "$_n" "$_nv"; rm -f "$SAVE"; echo "cutlike|$_n|$_nv|$_pv"; continue
+      fi
     fi
     if [ "$_okp" = 1 ]; then echo "ok|$_ki|$_n|$_nv|$_pv"; break; fi
     # the battery still charges: this switch does nothing on this phone
     wr "$_n" "$_nv"; rm -f "$SAVE"; echo "bad|$_n"
   done)
   for _b in $(echo "$_tmp" | sed -n 's/^bad|//p'); do BAD="$BAD$_b "; done
+  for _b in $(echo "$_tmp" | sed -n 's/^cutlike|\([^|]*\)|.*/\1/p'); do CUTLIKE="$CUTLIKE$_b "; done
   _ok=$(echo "$_tmp" | grep '^ok|' | head -n 1)
+  # no real bypass and no input cut here: Auto, outside a game, takes such a switch as the cut
+  if [ -z "$_ok" ] && [ "$HOW" = auto ] && [ "${1:-0}" != 1 ] && [ "$CUTLIKE" != " " ]; then
+    for _b in $CUTLIKE; do
+      _ln=$(echo "$NODES" | grep -F "|$_b|" | head -n 1); [ -n "$_ln" ] || continue
+      _nv=$(echo "$_ln" | cut -d'|' -f3); _pv=$(echo "$_ln" | cut -d'|' -f4)
+      [ "$_nv" = @ ] && { _nv=$(rd "$_b"); case "$_nv" in ''|*[!0-9]*|0) continue ;; esac; }
+      if [ "$_pv" = @max ]; then _mx=$(rd "${_b}_max"); case "$_mx" in ''|*[!0-9]*) continue ;; esac; _pv=$((_mx - 1)); fi
+      echo "$_b|$_nv|$_pv|cut" > "$SAVE"
+      wr "$_b" "$_pv" && same "$(rd "$_b")" "$_pv" && { _ok="ok|cut|$_b|$_nv|$_pv"; break; }
+      wr "$_b" "$_nv"; rm -f "$SAVE"
+    done
+  fi
   [ -n "$_ok" ] || return 2
   PKIND=$(echo "$_ok" | cut -d'|' -f2); PNODE=$(echo "$_ok" | cut -d'|' -f3)
   PNORM=$(echo "$_ok" | cut -d'|' -f4); PVAL=$(echo "$_ok" | cut -d'|' -f5)
   echo "$PNODE|$PNORM|$PVAL|$PKIND" > "$SAVE"
-  echo "$PKIND|$PNODE" > "$NODEF"
-  PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1))
+  echo "$PKIND|$PNODE|ok|$HOW|2|$(uname -r 2>/dev/null)" > "$KF"; PKF=$KF
+  [ "$PKIND" = reg ] && { RA=0; reg_load; }
+  PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1)); PMISS=0
   return 0
 }
 pause_off() {
   [ "$PAUSED" = 1 ] || return 0
-  wr "$PNODE" "$PNORM"
-  same "$(rd "$PNODE")" "$PNORM" || wr "$PNODE" "$PNORM"
+  _pn=$PNORM
+  # the value that held 0 mA is the start of the next pause
+  [ "$PKIND" = reg ] && { echo "$PVAL|$RM|$RSG|$RCU" > "$REGF"; _pn=0; }
+  # back to Cooler charging's level, not to a looser one read when the pause began
+  [ "$PNODE" = "$CCN" ] && [ -n "$CCL" ] && case "$_pn" in ''|*[!0-9]*) ;; *) [ "$_pn" -lt "$CCL" ] && _pn=$CCL ;; esac
+  wr "$PNODE" "$_pn"
+  same "$(rd "$PNODE")" "$_pn" || wr "$PNODE" "$_pn"
   rm -f "$SAVE"
   PAUSED=0
 }
@@ -261,6 +485,7 @@ how_txt() {
   case "$PKIND" in
     bypass) echo "the charger powers the phone" ;;
     limit) echo "charge current held at the lowest, the charger powers the phone" ;;
+    reg) echo "charge current kept near 0 mA, the charger powers the phone" ;;
     *) echo "charger input off, the battery is used" ;;
   esac
 }
@@ -310,7 +535,24 @@ pause_tick() {
     if [ "$HT" = 1 ] || [ "$HLV" = 1 ] || { [ "$HG" = 1 ] && [ "$PKIND" != cut ]; }; then
       if [ "$HT" = 1 ]; then PWHY=temp; elif [ "$HLV" = 1 ]; then PWHY=level; else PWHY=game; fi
       # put back by the ROM, its thermal service or the charger driver: write it again
-      same "$(rd "$PNODE")" "$PVAL" || wr "$PNODE" "$PVAL"
+      if [ "$PKIND" = reg ]; then
+        reg_tick
+        # 300 mA or more off 0 for 6 looks in a row: it no longer holds
+        if [ $((_now - PSINCE)) -lt 30 ] || [ "${RA#-}" -lt 300 ]; then PMISS=0; else PMISS=$((PMISS + 1)); fi
+      else
+        same "$(rd "$PNODE")" "$PVAL" || wr "$PNODE" "$PVAL"
+      fi
+      # the known switch no longer stops the charging (3 looks in a row): forget it, check again
+      # (after 10 s: a driver can take a few seconds to cut the current)
+      if [ "$PKIND" = reg ]; then :; elif no_charge || [ $((_now - PSINCE)) -lt 10 ]; then PMISS=0; else PMISS=$((PMISS + 1)); fi
+      if [ "$PMISS" -ge 3 ] && { [ "$PKIND" != reg ] || [ "$PMISS" -ge 6 ]; }; then
+        _bn=$PNODE; pause_off; PMISS=0
+        # night charging under 80% charges again: not broken, the switch for under 80% is used next
+        if [ "$_bn" = "$NCN" ] && gate; then :; else
+          BAD="$BAD$_bn "; rm -f "$PKF"
+          klog battery "Charging switch checked again" "$(short "$_bn") no longer stopped the charging"
+        fi
+      fi
       return 0
     fi
     _pw=$PWHY; _ps=$PSINCE
@@ -326,7 +568,8 @@ pause_tick() {
   _why=""
   [ "$HT" = 1 ] && _why=temp
   [ -z "$_why" ] && [ "$HLV" = 1 ] && _why=level
-  [ -z "$_why" ] && [ "$HG" = 1 ] && _why=game
+  # no bypass for games under 80% (night charging only): tried again from 80%
+  [ -z "$_why" ] && [ "$HG" = 1 ] && ! { [ "$GLOW" = 1 ] && gate; } && _why=game
   [ -n "$_why" ] || return 0
   [ "$_why" != game ] && [ "$_now" -lt "$CUTWAIT" ] && return 0
   # not charging anyway (full, or the ROM's own limit): nothing to pause
@@ -343,6 +586,10 @@ pause_tick() {
     [ "$_why" = game ] || PLOGGED=$_why
   elif [ "$_why" = game ]; then
     # gaming needs a switch that keeps the charger on: none here, the temperature / level pause stays
+    if gate; then
+      [ "$GLOW" = 1 ] || klog battery "Bypass while gaming waits" "under ${NCL}% no charging switch keeps the charger on here; tried again from ${NCL}%"
+      GLOW=1; return 0
+    fi
     GAME=0
     klog battery "Bypass while gaming not possible" "no charging switch or current limit kept the charger on$([ "$HOW" = cut ] && echo " (Cut the charger input is chosen)")"
   else
@@ -488,28 +735,35 @@ hx_flush() {
 # ---------------------------------------------------------------- capacity measured while charging
 # a charge of 30% or more: charge counter gained / % gained -> mAh of a full battery (cap.log, last 10)
 CAPLOG=$HC_DATA/cap.log
-CS_L=""; CS_C=""
+CS_P=""; CS_L=""; CS_C=""
 cap_tick() {
   [ "$HIST" = 1 ] && [ -n "$_l" ] || return 0
   _cc=$(rd "$PS/battery/charge_counter"); case "$_cc" in ''|*[!0-9]*) return 0 ;; esac
   if plugged && [ "$(bstatus)" = Charging ]; then
-    [ -n "$CS_L" ] || { CS_L=$_l; CS_C=$_cc; }
-    CS_LL=$_l; CS_CC=$_cc
+    # both ends are taken at the first look after the level changed: the counter then sits at the
+    # start of a 1% step, so the rounding of the level does not skew the result
+    [ -n "$CS_P" ] || { CS_P=$_l; return 0; }
+    if [ -z "$CS_L" ]; then
+      [ "$_l" != "$CS_P" ] && { CS_L=$_l; CS_C=$_cc; CS_LL=$_l; CS_CC=$_cc; }
+      return 0
+    fi
+    [ "$_l" != "$CS_LL" ] && { CS_LL=$_l; CS_CC=$_cc; }
     return 0
   fi
   # session over (unplugged, full or paused): count it once
   if [ -n "$CS_L" ] && [ -n "$CS_LL" ]; then
     _cdl=$((CS_LL - CS_L)); _cdc=$((CS_CC - CS_C))
     if [ "$_cdl" -ge 30 ] && [ "$_cdc" -gt 0 ]; then
-      # charge_counter is in uAh: mAh of 100% = gained uAh * 100 / gained % / 1000
-      _cm=$((_cdc / 10 / _cdl))
+      # gained counter * 100 / gained % = a full battery; charge_counter is uAh on most kernels, mAh on some
+      _cm=$((_cdc * 100 / _cdl))
+      [ "$_cm" -gt 20000 ] && _cm=$((_cm / 1000))
       if [ "$_cm" -ge 1000 ] && [ "$_cm" -le 20000 ]; then
         { tail -n 9 "$CAPLOG" 2>/dev/null; echo "$(date +%s)|$CS_L|$CS_LL|$_cm"; } > "$CAPLOG.$$" && mv -f "$CAPLOG.$$" "$CAPLOG"
         rm -f "$CAPLOG.$$"
       fi
     fi
   fi
-  CS_L=""; CS_C=""; CS_LL=""; CS_CC=""
+  CS_P=""; CS_L=""; CS_C=""; CS_LL=""; CS_CC=""
 }
 # ---------------------------------------------------------------- low-battery mode (LBON=1)
 # stage 1 at LBT1 % (20/25/30): Battery Saver; 2 at 15 %: Data Saver (Play services and protected apps
@@ -634,11 +888,14 @@ while :; do
   [ "$WARN" = 1 ] && ! on temp_warn && WARN=0
   [ "$LBON" = 1 ] && ! on low_bat && { lb_stop; saver_want low 0; saver_sync; LBON=0; }
   [ "$NSV" != 0 ] && ! on night_saver && { saver_want night 0; saver_sync; NSV=0; NSW=0; }
-  [ "$PAUSE" = 0 ] && [ "$HIST" = 0 ] && [ "$WARN" = 0 ] && [ "$LBON" = 0 ] && [ "$NSV" = 0 ] && { WHY="turned off in the settings"; stop; }
-  [ "$POK" = 0 ] && [ "$HIST" = 0 ] && [ "$WARN" = 0 ] && [ "$LBON" = 0 ] && [ "$NSV" = 0 ] && { WHY="charging pause not possible on this phone"; stop; }
+  # Cooler charging set to off: its level is no longer held (the stock level comes back at the next boot)
+  [ -n "$CCL" ] && grep -q '^charge_cool=0$' "$HC_DATA/config.conf" 2>/dev/null && CCL=""
+  [ "$PAUSE" = 0 ] && [ "$HIST" = 0 ] && [ "$WARN" = 0 ] && [ "$LBON" = 0 ] && [ "$NSV" = 0 ] && [ -z "$CCL" ] && { WHY="turned off in the settings"; stop; }
+  [ "$POK" = 0 ] && [ "$HIST" = 0 ] && [ "$WARN" = 0 ] && [ "$LBON" = 0 ] && [ "$NSV" = 0 ] && [ -z "$CCL" ] && { WHY="charging pause not possible on this phone"; stop; }
   _t=$(temp) || _t=""
   _l=$(level) || _l=""
   pause_tick
+  cc_tick
   warn_tick
   hx_tick
   hist_tick
@@ -646,6 +903,6 @@ while :; do
   lb_tick
   ns_tick
   note
-  if [ "$PAUSED" = 1 ] && [ "$PKIND" = limit ]; then sleep "$LSTEP"
+  if [ "$PAUSED" = 1 ] && { [ "$PKIND" = limit ] || [ "$PKIND" = reg ]; }; then sleep "$LSTEP"
   elif plugged || [ "$PAUSED" = 1 ]; then sleep "$STEP"; else sleep "$ISTEP"; fi
 done

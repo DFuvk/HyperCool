@@ -55,6 +55,7 @@ if [ -s "$HC_DATA/batp.save" ]; then
   while IFS='|' read -r _bn _bb _bw _bk; do
     [ -n "$_bn" ] && [ -e "$_bn" ] || continue
     [ "$_bk" = limit ] && [ "$(cat "$_bn" 2>/dev/null)" != "$_bw" ] && continue
+    [ "$_bk" = reg ] && _bb=0
     { chmod u+w "$_bn" 2>/dev/null; echo "$_bb" > "$_bn"; } 2>/dev/null
   done < "$HC_DATA/batp.save"
   rm -f "$HC_DATA/batp.save"

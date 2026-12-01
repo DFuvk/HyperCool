@@ -610,7 +610,7 @@ f_bg_cpuset() {
   if [ "$(cfg bg_daemons 1)" = 1 ] && [ -f /dev/cpuset/background/tasks ]; then
     for _pid in $(ps -Ao pid,args 2>/dev/null | awk 'NR > 1 { a = $2; sub(/.*\//, "", a)
         if (a ~ /^(logd|statsd|traced|traced_probes|tombstoned|diag-router|diag_mdlog|ipacm-diag|subsystem_ramdump|mobile_log_d|connsyslogger|mdlogger)$/ ||
-            a ~ /^emdlogger[0-9]*$/ || a ~ /hardware\.(atrace|health|memtrack|usb)([@.-]|$)/ ||
+            a ~ /^emdlogger[0-9]*$/ || a ~ /hardware\.(atrace|memtrack|usb)([@.-]|$)/ ||
             a ~ /^\[(f2fs_gc|kgsl_low_prio)/) print $1 }'); do
       _mv=0
       for _t in /proc/"$_pid"/task/*; do
@@ -648,6 +648,9 @@ hc_dt_u32() {
 
 # Charge current limit through the charger thermal level (battery/charge_control_limit)
 f_charge_cool() {
+  # charge_cool.level: the level the battery keeper holds while charging (mi_thermald and the end of a
+  # charging pause can set a looser one)
+  rm -f "$HC_DATA/charge_cool.level"
   _ma=$(num charge_cool 0)
   case "$_ma" in 1) _ma=3000 ;; 2) _ma=2000 ;; 3) _ma=1500 ;; esac
   [ "$_ma" = 0 ] && { st charge_cool off; return; }
@@ -719,7 +722,8 @@ f_charge_cool() {
     st charge_cool failed "level $_lv written but reads $_rb (overridden by mi_thermald)"
     return
   fi
-  fin charge_cool "thermal level $_lv/$_mx${_lua:+ = $((_lua / 1000)) mA} ($_how); mi_thermald may set a stricter level when hot"
+  echo "$_lv" > "$HC_DATA/charge_cool.level"
+  fin charge_cool "thermal level $_lv/$_mx${_lua:+ = $((_lua / 1000)) mA} ($_how), held by the battery keeper while charging; mi_thermald may set a stricter level when hot"
 }
 
 # drop a Doze whitelist entry recorded by <feature> (older builds of the screen-off profile),
@@ -2103,15 +2107,28 @@ hc_batp_nodes() {
             bypass:/sys/devices/platform/soc/soc:google,charger/charge_disable bypass:/sys/kernel/nubia_charge/charger_bypass \
             bypass:/sys/devices/platform/lge-unified-nodes/charging_enable bypass:/sys/devices/platform/charger/tran_aichg_disable_charger \
             bypass:/sys/devices/platform/battery/CCIChargerSwitch bypass:/proc/smb1357_disable_chrg \
+            bypass:/sys/class/power_supply/battery/charge_behaviour bypass:/sys/class/power_supply/battery/charging_state \
+            bypass:/sys/class/power_supply/battery/charger_control bypass:/sys/class/power_supply/battery/disable_charging \
+            bypass:/sys/class/power_supply/battery/enable_charging bypass:/sys/class/power_supply/battery/ChargerEnable \
+            bypass:/sys/devices/platform/battery/ChargerEnable bypass:/sys/class/power_supply/battery/hmt_ta_charge \
+            bypass:/sys/class/power_supply/battery/bd_trickle_cnt bypass:/sys/class/power_supply/battery/restricted_charging \
+            bypass:/sys/class/qcom-battery/batt_protect_en bypass:/sys/class/battchg_ext/charge_disable \
+            bypass:/sys/class/asuslib/charger_limit_en bypass:/sys/devices/platform/lge-unified-nodes/charging_completed \
+            bypass:/sys/kernel/debug/google_charger/chg_suspend bypass:/sys/module/qpnp_adaptive_charge/parameters/blocking \
             cut:/sys/class/asuslib/charging_suspend_en cut:/sys/kernel/debug/google_charger/input_suspend \
             cut:/sys/class/power_supply/battery/input_suspend \
             limit:/sys/class/power_supply/battery/constant_charge_current limit:/sys/class/power_supply/battery/fast_charge_current \
             limit:/sys/class/power_supply/battery/thermal_input_current limit:/sys/class/power_supply/battery/charge_control_limit \
+            limit:/sys/class/power_supply/charger/charge_control_limit limit:/sys/class/power_supply/battery/siop_level \
+            reg:/sys/class/qcom-battery/mtbf_current \
             cut:/sys/class/qcom-battery/input_suspend cut:/proc/mtk_battery_cmd/en_power_path \
             cut:/sys/class/power_supply/battery/battery_input_suspend \
-            cut:/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger/force_charger_suspend; do
+            cut:/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger/force_charger_suspend \
+            cut:/sys/class/battchg_ext/input_suspend cut:/sys/class/power_supply/main/input_suspend \
+            cut:/sys/class/power_supply/usb/input_suspend \
+            cut:/sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:mmi,qti-glink-charger/force_usb_suspend; do
     # bypass = a switch or a charge current limit (the charger keeps powering the phone)
-    case "$1:${_e%%:*}" in auto:*|bypass:bypass|bypass:limit|cut:cut) ;; *) continue ;; esac
+    case "$1:${_e%%:*}" in auto:*|bypass:bypass|bypass:limit|bypass:reg|limit:limit|limit:reg|cut:cut) ;; *) continue ;; esac
     [ -e "${_e#*:}" ] && printf '%s ' "${_e#*:}" | sed 's#^/sys/class/##; s#^/proc/##'
   done
 }
@@ -2123,18 +2140,19 @@ f_bat_watch() {
   _tv=$(cat /sys/class/power_supply/battery/temp 2>/dev/null)
   _tok=1; case "$_tv" in ''|-) _tok=0 ;; *) case "${_tv#-}" in *[!0-9]*) _tok=0 ;; esac ;; esac
   if on chg_pause; then
-    _pt=$(rng chg_pause_temp 40 36 48); _pl=$(rng chg_pause_level 0 50 95)
-    _how=$(cfg chg_pause_how auto); case "$_how" in auto|bypass|cut) ;; *) _how=auto ;; esac
+    _pt=$(rng chg_pause_temp 45 36 48); _pl=$(rng chg_pause_level 0 50 95)
+    _how=$(cfg chg_pause_how auto); case "$_how" in auto|bypass|limit|cut) ;; *) _how=auto ;; esac
     [ "$_tok" = 0 ] && _pt=0
     _nl=$(hc_batp_nodes "$_how")
-    # bypass while gaming: the games of Game battery mode (its list, or every installed game)
+    # bypass while gaming: its own list, else the games of Game battery mode (its list, or every installed game)
     _bg=0; _bgs=1; rm -f "$HC_DATA/batp.games"
     if [ "$(cfg chg_pause_game 0)" = 1 ]; then
       _bgs=$(cfg chg_pause_game_screen 1); [ "$_bgs" = 0 ] || _bgs=1
       if [ "$_how" = cut ]; then
         log "  chg_pause: bypass while gaming needs a switch that keeps the charger on, not Cut"
       else
-        hc_game_list > "$HC_DATA/batp.games"
+        _gp=$(cfg chg_pause_game_pkgs "" | tr -d ' \r' | tr ',' '\n' | grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$' | sort -u)
+        if [ -n "$_gp" ]; then echo "$_gp" > "$HC_DATA/batp.games"; else hc_game_list > "$HC_DATA/batp.games"; fi
         if [ -s "$HC_DATA/batp.games" ]; then _bg=1; else rm -f "$HC_DATA/batp.games"; log "  chg_pause: no game for bypass while gaming"; fi
       fi
     fi
@@ -2175,7 +2193,9 @@ f_bat_watch() {
   else
     st night_saver off
   fi
-  [ "$_bp$_bh$_bw$_lbo" = 0000 ] && [ "$_nsv" = 0 ] && return 0
+  # Cooler charging: its level is held by this keeper while a charger is connected
+  _ccl=0; [ -s "$HC_DATA/charge_cool.level" ] && _ccl=1
+  [ "$_bp$_bh$_bw$_lbo$_ccl" = 00000 ] && [ "$_nsv" = 0 ] && return 0
   _bwc=$(cfg temp_warn_cause 1); [ "$_bwc" = 0 ] || _bwc=1
   _bwr=$(cfg temp_warn_rise 0); [ "$_bwr" = 1 ] || _bwr=0
   nohup sh "$MODDIR/common/bat_watch.sh" "$_bp" "$((_pt * 10))" "$_pl" "$_how" "$_bh" "$_bw" "$((_bwt * 10))" "${_bg:-0}" "${_bgs:-1}" "$_bwc" "$_bwr" "$_lbo" "$_lbt" "${_lbs:-1234}" "$_nsv" >/dev/null 2>&1 &

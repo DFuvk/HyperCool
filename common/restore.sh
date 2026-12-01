@@ -464,6 +464,8 @@ hc_batp_release() {
     [ -n "$_brn" ] && [ -e "$_brn" ] || continue
     # a charge current limit the ROM (or a reboot) has set again is not ours any more
     [ "$_brk" = limit ] && [ "$(cat "$_brn" 2>/dev/null)" != "$_brw" ] && continue
+    # the mtbf current regulation: 0 (no limit) is always the normal value
+    [ "$_brk" = reg ] && _brb=0
     chmod u+w "$_brn" 2>/dev/null
     { echo "$_brb" > "$_brn"; } 2>/dev/null || _brl="$_brl$_brn|$_brb|$_brw
 "

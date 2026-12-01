@@ -1278,14 +1278,15 @@ html[data-style="mono"],html[data-style="mono"] body{
       fields: [{ k: 'charge_cool_level', label: 'Charger level (overrides the mA value)', def: '0', levelsel: true }],
       o: [['0', 'Off'], ['5000', '5000 mA'], ['3000', '3000 mA'], ['2000', '2000 mA'], ['1500', '1500 mA']] },
     { k: 'chg_pause', s: 'heat', src: 'kernel', risk: 'moderate', type: 'toggle', def: '0',
-      t: 'Pause charging / bypass charging',
+      t: 'Bypass Charging',
       d: 'Charging pauses when the battery is hot, at your level or while you play; the charger powers the phone.',
-      x: 'Bypass keeps the charger powering the phone and leaves the battery alone; Cut switches the charger input off (never while gaming). Auto finds the switch that works on your kernel. Charging resumes 3 °C cooler, 3% lower, when the game closes, when unplugged or under 15%.',
-      fields: [{ k: 'chg_pause_temp', label: 'Pause at battery temperature', def: '40', min: 36, max: 48, unit: '°C', zero: true },
+      x: 'Bypass keeps the charger powering the phone and leaves the battery alone; Cut switches the charger input off (never while gaming). Auto tries a bypass switch first, then the 0 mA current limit, then Cut. The switch that works is checked once and then used right away, also after a reboot; one that leaves the phone on the battery is not used as bypass. Charging resumes 3 °C cooler, 3% lower, when the game closes, when unplugged or under 15%.',
+      fields: [{ k: 'chg_pause_temp', label: 'Pause at battery temperature', def: '45', min: 36, max: 48, unit: '°C', zero: true },
                { k: 'chg_pause_level', label: 'Hold the battery at', def: '0', min: 50, max: 95, unit: '%', zero: true },
                { k: 'chg_pause_game', label: 'Bypass while a game is open', def: '0', bool: true },
                { k: 'chg_pause_game_screen', label: 'Only while the screen is on', def: '1', bool: true },
-               { k: 'chg_pause_how', label: 'How', def: 'auto', sel: [['auto', 'Auto (bypass first)'], ['bypass', 'Bypass only (switch or current limit)'], ['cut', 'Cut the charger input']] }] },
+               { k: 'chg_pause_how', label: 'How', def: 'auto', sel: [['auto', 'Auto (bypass, then 0 mA limit)'], ['bypass', 'Bypass only (switch or current limit)'], ['limit', 'Current limit only (0 mA)'], ['cut', 'Cut the charger input']] }],
+      text: { k: 'chg_pause_game_pkgs', label: 'Games for bypass (comma separated, empty = the Game battery mode list, or every installed game)', filter: /[^A-Za-z0-9._,]/g, apps: true } },
 
     // kernel drain
     { k: 'soff_prof', s: 'kdrain', src: 'kernel', risk: 'moderate', type: 'toggle', def: '0',
@@ -1690,10 +1691,10 @@ html[data-style="mono"],html[data-style="mono"] body{
  "gpu_idle": "Qualcomm: kgsl-3d0/force_clk_on, force_bus_on, force_rail_on, force_no_nap = 0|kgsl-3d0/bus_split = 1|kgsl-3d0/throttling = 1 (On) or 0 (Off), from the sub-option|kgsl-3d0/idle_timer = value (0 = untouched)|kgsl-3d0/default_pwrlevel = min_pwrlevel (sub-option gpu_idle_low)|MediaTek / Mali: power_policy = coarse_demand",
  "walt_tune": "policy*/walt or schedutil: pl = 0, rtg_boost_freq = 0|policy*/walt or schedutil: hispeed_load, up_rate_limit_us (0 = untouched)|/proc/sys/walt/sched_boost = 0, sched_conservative_pl = 1 (only if the sub-option is on)|sub-option (Qualcomm): /proc/sys/walt (or kernel) sched_min_task_util_for_boost = 80, sched_min_task_util_for_colocation = 65, only when lower",
  "input_boost_off": "/proc/sys/walt/input_boost/input_boost_ms = 0, input_boost_freq = 0, sched_boost_on_input = 0|cpu_boost module input_boost_ms / powerkey_input_boost_ms = 0|MediaTek: /proc/perfmgr/tchbst/user/usrtch = enable 0",
- "bg_cpuset": "/dev/cpuset/background, system-background, restricted: cpus = little cluster|/dev/cpuctl/background, restricted: cpu.uclamp.max = value (0 = untouched)|/dev/cpuctl/system-background: cpu.uclamp.max = bg_sys_uclamp (0 = untouched), cpu.uclamp.latency_sensitive = 0 (bg_sys_latency)|sub-option: threads of logd, statsd, traced, tombstoned, diag-router, diag_mdlog, ipacm-diag, subsystem_ramdump, mobile_log_d, emdlogger*, connsyslogger, mdlogger, *hardware.atrace / health / memtrack / usb (never vibrator or lights), f2fs_gc, kgsl_low_prio -> /dev/cpuset/background/tasks and /dev/cpuctl/background/tasks (a restarted daemon goes back to its own group until the next boot)",
+ "bg_cpuset": "/dev/cpuset/background, system-background, restricted: cpus = little cluster|/dev/cpuctl/background, restricted: cpu.uclamp.max = value (0 = untouched)|/dev/cpuctl/system-background: cpu.uclamp.max = bg_sys_uclamp (0 = untouched), cpu.uclamp.latency_sensitive = 0 (bg_sys_latency)|sub-option: threads of logd, statsd, traced, tombstoned, diag-router, diag_mdlog, ipacm-diag, subsystem_ramdump, mobile_log_d, emdlogger*, connsyslogger, mdlogger, *hardware.atrace / memtrack / usb (never vibrator, lights or the health HAL that gives the battery readings), f2fs_gc, kgsl_low_prio -> /dev/cpuset/background/tasks and /dev/cpuctl/background/tasks (a restarted daemon goes back to its own group until the next boot)",
  "blur_off": "settings global disable_window_blurs = 1 (restored when off)|cmd window disable-blur 1|runtime props (Xiaomi ROMs): ro.miui.has_real_blur, ro.miui.has_blur, ro.miui.backdrop_sampling_enabled, persist.sys.background_blur_supported, persist.sysui.miui_blur_enabled, ro.surface_flinger.supports_background_blur, ro.sf.blurs_are_expensive, disableBlurs, enable_blurs_on_windows",
- "charge_cool": "power_supply/battery/charge_control_limit = charger thermal level|level = the one you pick in 'Charger level', else from the mA value using your Calibrate table, else a device-tree table, else an estimate|value read back after 2 s|Calibrate (manual, ~5 min while charging) steps every level, measures current_now and restores the original level",
- "chg_pause": "keeper common/bat_watch.sh (shared with Battery history and the temperature warning): every 20 s with a charger, 60 s without, not in deep sleep|at chg_pause_temp C (36-48) or chg_pause_level % (50-95) while the battery status is Charging: one charging switch is turned off, then within ~12 s the battery status must leave Charging or the battery current drop to 150 mA or less, else it is put back and the next one is tried|bypass (charger powers the phone): power_supply/battery/charging_enabled or battery_charging_enabled = 0, qcom-battery/battery_charging_enabled = 0, MediaTek charger/bypass_charger = 1, /proc/mtk_battery_cmd/current_cmd = 0 1, qcom-battery/charging_enabled = 0, qcom-battery/night_charging = 1 (Xiaomi), power_supply/battery/charge_enabled = 0, charge_disable = 1, mmi_charging_enable = 0, op_disable_charge = 1, power_supply/battery_ext/smart_charging_interruption = 1, MediaTek mt-battery/disable_charger = 1, and the switches other phones use (Samsung batt_slate_mode, Huawei / OPPO / Google / LG / Nubia / Transsion / ASUS charger nodes, ac / dc charging_enabled, stop_charge and others; only the nodes this kernel has are tried)|a switch that leaves the battery Discharging counts as cut (not used while gaming)|current limit (charger powers the phone, for kernels without a switch): power_supply/battery/constant_charge_current, fast_charge_current or thermal_input_current = 0, or charge_control_limit = its last level; the value before comes back; rewritten every 5 s while it holds|cut (charger input off, not while gaming): power_supply/battery/input_suspend = 1, qcom-battery/input_suspend = 1, /proc/mtk_battery_cmd/en_power_path = 0, power_supply/battery/battery_input_suspend = 1, the pmic_glink battery_charger/force_charger_suspend = 1, asuslib/charging_suspend_en = 1, debugfs google_charger/input_suspend = 1|bypass while gaming (chg_pause_game): a game of batp.games (game_mode_pkgs or the installed games) is in the foreground (pidof, oom_score_adj 100 or lower), with the screen on (chg_pause_game_screen); back when it is closed or the screen goes off|the switch that worked is kept in batp.node and tried first next time|back to the normal value 3 C cooler (2 min at least) or 3% lower, when unplugged, at 15% or less, during battery calibration, when the keeper stops, the module is disabled or removed (batp.save)",
+ "charge_cool": "power_supply/battery/charge_control_limit = charger thermal level|held by the battery keeper while a charger is connected: a looser level (lower number, set by mi_thermald, a replug or the end of a charging pause) is written back; a stricter one is left alone|level = the one you pick in 'Charger level', else from the mA value using your Calibrate table, else a device-tree table, else an estimate|value read back after 2 s|Calibrate (manual, ~5 min while charging) steps every level, measures current_now and restores the original level",
+ "chg_pause": "keeper common/bat_watch.sh (shared with Battery history and the temperature warning): every 20 s with a charger, 60 s without, not in deep sleep|at chg_pause_temp C (36-48) or chg_pause_level % (50-95) while the battery status is Charging: one charging switch is turned off, then within ~12 s the battery status must leave Charging or the battery current drop to 150 mA or less, else it is put back and the next one is tried|bypass (charger powers the phone): power_supply/battery/charging_enabled or battery_charging_enabled = 0, qcom-battery/battery_charging_enabled = 0, MediaTek charger/bypass_charger = 1, /proc/mtk_battery_cmd/current_cmd = 0 1, qcom-battery/charging_enabled = 0, qcom-battery/night_charging = 1 (Xiaomi; only from 80%, it charges on below that), power_supply/battery/charge_enabled = 0, charge_disable = 1, mmi_charging_enable = 0, op_disable_charge = 1, power_supply/battery_ext/smart_charging_interruption = 1, MediaTek mt-battery/disable_charger = 1, and the switches other phones use (Samsung batt_slate_mode, Huawei / OPPO / Google / LG / Nubia / Transsion / ASUS charger nodes, ac / dc charging_enabled, stop_charge, the standard charge_behaviour = inhibit-charge, charging_state, charger_control, Samsung hmt_ta_charge / bd_trickle_cnt, ASUS charger_limit_en, Xiaomi batt_protect_en, battchg_ext, google_charger chg_suspend, qpnp_adaptive_charge and others; only the nodes this kernel has are tried)|a switch that leaves the battery Discharging counts as cut (not used while gaming)|current limit (charger powers the phone, for kernels without a switch): power_supply/battery/constant_charge_current, fast_charge_current or thermal_input_current = 0, or charge_control_limit = its last level; the value before comes back; rewritten every 5 s while it holds|cut (charger input off, not while gaming): power_supply/battery/input_suspend = 1, qcom-battery/input_suspend = 1, /proc/mtk_battery_cmd/en_power_path = 0, power_supply/battery/battery_input_suspend = 1, the pmic_glink battery_charger/force_charger_suspend = 1, asuslib/charging_suspend_en = 1, debugfs google_charger/input_suspend = 1|bypass while gaming (chg_pause_game): a game of batp.games (chg_pause_game_pkgs, else game_mode_pkgs, else the installed games Android knows, Android 14+) is in the foreground (pidof, oom_score_adj 100 or lower), with the screen on (chg_pause_game_screen); back when it is closed or the screen goes off|auto order: bypass switch, then the 0 mA current limit, then cut|under 80% a second known switch is kept (batp.node2) for phones whose only bypass is Xiaomi night charging; bypass while gaming waits until 80% there|Xiaomi kernels with qcom-battery/mtbf_current, only when no bypass switch or current limit passed, before cut: mtbf_current (mA) is measured at 600 and 1200 mA, set for about 0 mA, written again every 5 s and corrected when the battery current is 40 mA off (batp.reg keeps the value for the next pause); the charger keeps powering the phone|the switch that passed the check is kept in batp.node (with the way picked and the kernel release) and used at once at the next pauses and boots without checking again; checked again after a kernel update, another way picked, or when it stops the charging no more (3 looks in a row)|back to the normal value 3 C cooler (2 min at least) or 3% lower, when unplugged, at 15% or less, during battery calibration, when the keeper stops, the module is disabled or removed (batp.save)",
  "temp_warn": "keeper common/bat_watch.sh reads power_supply/battery/temp|at temp_warn_temp C (40-52): cmd notification post as the shell user (tag hc_temp) and one line in Recent activity|again only after it was 3 C below the limit|temp_warn_cause: busiest app = common/cpunow.sh 2 s (first app uid at 10% or more, else the busiest process at 25% or more), GPU = kgsl gpu_busy_percentage or ged gpu_utilization (30% or more), charging W = voltage_now x current_now, rise over the last 5 min|temp_warn_rise: also at +3 C in 5 min from 4 C below the limit|nothing else changes",
  "game_mode": "cmd game (Android 13+ Game Mode), user 0, at boot|games: game_mode_pkgs, or empty = user apps whose game mode is not unsupported (cmd game list-modes, Android 14+; Android 13 has no list-modes, so only the chosen games)|cmd game reset --mode 3, then cmd game set --mode 3 --downscale (game_mode_scale / 100, left out at 100%) --fps game_mode_fps (left out at 0; never above the fastest panel mode; Android 13 retried with the nearest of 30/45/60/90/120)|cmd game mode battery, checked with cmd game list-modes (Android 13: by the answer of cmd game mode)|game.save keeps the mode each game had before (Android 13: standard); off, a game removed from the list, Revert and uninstall: cmd game reset and that mode again",
  "bat_hist": "keeper common/bat_watch.sh: every 5 min while awake and when the charger is plugged in or out, one line in /data/adb/hypercool/bat_hist.csv: time, level, battery temp, charger, screen (dumpsys power wakefulness), charging paused|the last 48 h are kept (cut back past 1300 lines)|read only, nothing on the system changes",
@@ -1786,6 +1787,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     app_disable_pkgs: '',
     x_cache_keep_pkgs: '',
     game_mode_pkgs: '',
+    chg_pause_game_pkgs: '',
     rr_app_pkgs: '',
     doze_custom: DOZE_AGGRESSIVE,
     saver_constants: SAVER_DEFAULT
@@ -1811,7 +1813,7 @@ html[data-style="mono"],html[data-style="mono"] body{
         x_kquiet: '1', x_net: '1', x_net_tcp: '1', x_io: '1', x_ram_opt: '1', x_ram_level: '1', x_multitask: '2', x_gms_freeze: '1', x_track: '1',
         x_log_nuke: '1', x_diag: '1', x_props: '1', x_cache_auto: '1', x_cache_min: '0', x_vm_lite: '1', x_eas: '1', x_eas_cstate: '1', x_balanced: '1', x_kcommon: '1',
         f2fs_gc: '1', x_dexopt_auto: '1',
-        chg_pause: '1', chg_pause_temp: '40', chg_pause_game: '1', temp_warn: '1',
+        chg_pause: '1', chg_pause_temp: '45', chg_pause_game: '1', temp_warn: '1',
         drain_monitor: '1', fastpair_off: '1', ble_soff: '1' }, soft: true },
     { n: 'Custom', v: 'custom' },
     { n: 'Kernel only', v: 'kernel' },
@@ -2092,15 +2094,18 @@ html[data-style="mono"],html[data-style="mono"] body{
   // WebUI's storage; a new version brings its own list)
   var NEW_VER = '2.5.0';
   var NEW_KEYS = ['wl_hunt', 'alarm_hunt', 'low_bat', 'night_saver', 'app_hib', 'drain_monitor', 'alarm_quota',
-    'dozewl_clean', 'fastpair_off', 'ble_soff', 'heat_guard'];
+    'dozewl_clean', 'fastpair_off', 'ble_soff', 'heat_guard', 'chg_pause'];
+  // features changed again later carry their own version (the tag comes back once)
+  var NEW_VER_OF = { chg_pause: '2.5.2' };
+  function newVer(k) { return NEW_VER_OF[k] || NEW_VER; }
   var newSeen = {};
   try { (JSON.parse(localStorage.getItem('hc_new_seen') || '[]') || []).forEach(function (x) { newSeen[x] = 1; }); } catch (e) { newSeen = {}; }
-  function isNew(k) { return NEW_KEYS.indexOf(k) >= 0 && !newSeen[NEW_VER + ':' + k]; }
+  function isNew(k) { return NEW_KEYS.indexOf(k) >= 0 && !newSeen[newVer(k) + ':' + k]; }
   function seenNew(k) {
     if (!isNew(k)) return;
-    newSeen[NEW_VER + ':' + k] = 1;
+    newSeen[newVer(k) + ':' + k] = 1;
     var t = $('new-' + k); if (t) t.remove();
-    try { localStorage.setItem('hc_new_seen', JSON.stringify(Object.keys(newSeen).filter(function (x) { return x.indexOf(NEW_VER + ':') === 0; }))); } catch (e) { /* no storage: it shows again next time */ }
+    try { localStorage.setItem('hc_new_seen', JSON.stringify(Object.keys(newSeen).filter(function (x) { var i = x.indexOf(':'); return NEW_KEYS.indexOf(x.slice(i + 1)) >= 0 && x.slice(0, i) === newVer(x.slice(i + 1)); }))); } catch (e) { /* no storage: it shows again next time */ }
   }
   function openMore(k) {
     var f = F.filter(function (x) { return x.k === k; })[0];
@@ -2712,7 +2717,7 @@ html[data-style="mono"],html[data-style="mono"] body{
       Object.keys(d).forEach(function (k) {
         // keep the user's own lists
         if (k === 'protect_pkgs' || k === 'wl_list' || k === 'bg_block_pkgs' || k === 'app_disable_pkgs' || k === 'x_cache_keep_pkgs' ||
-            k === 'game_mode_pkgs' || k === 'rr_app_pkgs' || k === 'doze_custom' || k === 'saver_constants') return;
+            k === 'game_mode_pkgs' || k === 'chg_pause_game_pkgs' || k === 'rr_app_pkgs' || k === 'doze_custom' || k === 'saver_constants') return;
         if (PRESET_KEEP[k]) return;
         cfg[k] = d[k];
       });
@@ -2782,7 +2787,8 @@ html[data-style="mono"],html[data-style="mono"] body{
     pk.f = f;
     pk.sel = {};
     (f.custom ? f.custom.get() : String(cfg[f.text.k] || '')).split(',').filter(Boolean).forEach(function (x) { pk.sel[x] = true; });
-    $('pk-title').textContent = f.custom ? f.custom.title : f.text.k === 'protect_pkgs' ? 'Protected apps' : f.text.k === 'bg_block_pkgs' ? 'Block in background' : f.text.k === 'x_cache_keep_pkgs' ? 'Keep cache of these apps' : 'Disable apps (pick with care)';
+    $('pk-title').textContent = f.custom ? f.custom.title : f.text.k === 'protect_pkgs' ? 'Protected apps' : f.text.k === 'bg_block_pkgs' ? 'Block in background' : f.text.k === 'x_cache_keep_pkgs' ? 'Keep cache of these apps' :
+      f.text.k === 'game_mode_pkgs' ? 'Games' : f.text.k === 'chg_pause_game_pkgs' ? 'Games for bypass' : f.text.k === 'rr_app_pkgs' ? 'Apps at the lower refresh rate' : 'Disable apps (pick with care)';
     $('pk-search').value = '';
     $('pk-list').innerHTML = '<div class="hint">Reading installed apps…</div>';
     $('picker').classList.add('show');
@@ -2838,7 +2844,7 @@ html[data-style="mono"],html[data-style="mono"] body{
   /* io */
   var ORDER = [
     ['Heat control (kernel)', ['cpu_cap', 'cpu_cap_lock', 'cpu_cap_little', 'cpu_cap_little_lock', 'prime_park', 'gpu_cap', 'gpu_cap_lock', 'bus_cap', 'bus_cap_lock', 'gpu_idle', 'gpu_idle_timer', 'gpu_idle_low', 'gpu_throttle', 'walt_tune', 'walt_hispeed_load',
-      'walt_up_rate', 'walt_sched_boost_off', 'walt_task_util', 'input_boost_off', 'bg_cpuset', 'bg_uclamp', 'bg_daemons', 'bg_sys_uclamp', 'bg_sys_latency', 'blur_off', 'heat_guard', 'heat_guard_temp', 'heat_guard_cpu', 'heat_guard_rr', 'heat_guard_bg', 'heat_guard_dex', 'heat_guard_saver', 'temp_warn', 'temp_warn_temp', 'temp_warn_cause', 'temp_warn_rise', 'game_mode', 'game_mode_fps', 'game_mode_scale', 'game_mode_pkgs', 'charge_cool', 'charge_cool_level', 'chg_pause', 'chg_pause_temp', 'chg_pause_level', 'chg_pause_game', 'chg_pause_game_screen', 'chg_pause_how']],
+      'walt_up_rate', 'walt_sched_boost_off', 'walt_task_util', 'input_boost_off', 'bg_cpuset', 'bg_uclamp', 'bg_daemons', 'bg_sys_uclamp', 'bg_sys_latency', 'blur_off', 'heat_guard', 'heat_guard_temp', 'heat_guard_cpu', 'heat_guard_rr', 'heat_guard_bg', 'heat_guard_dex', 'heat_guard_saver', 'temp_warn', 'temp_warn_temp', 'temp_warn_cause', 'temp_warn_rise', 'game_mode', 'game_mode_fps', 'game_mode_scale', 'game_mode_pkgs', 'charge_cool', 'charge_cool_level', 'chg_pause', 'chg_pause_temp', 'chg_pause_level', 'chg_pause_game', 'chg_pause_game_screen', 'chg_pause_game_pkgs', 'chg_pause_how']],
     ['Battery drain (kernel)', ['soff_prof', 'soff_cpu', 'soff_gpu', 'soff_boost', 'wifi_keep', 'soff_radio', 'soff_radio_min', 'soff_radio_bt', 'soff_data', 'soff_data_min', 'soff_data_mobile', 'soff_data_nfc', 'nr_off', 'nr_off_soff', 'nr_off_min', 'nr_off_heat', 'drain_alert', 'drain_alert_notify', 'drain_alert_rate', 'drain_cause', 'drain_cause_min', 'wl_hunt', 'wl_hunt_min', 'alarm_hunt', 'alarm_hunt_rate', 'bat_hist', 'cpu_idle', 'ufs_pm', 'vm_tune', 'vm_writeback', 'vm_stat_interval', 'vm_dirty_bg', 'vm_dirty', 'io_tune', 'debug_off',
       'debug_props', 'wakelock_block', 'wl_list']],
     ['Protected apps', ['protect_apps', 'protect_pkgs', 'app_bucket', 'bg_block', 'bg_block_pkgs', 'bg_block_exact', 'hibernate', 'hibernate_min', 'hibernate_mode', 'app_hib', 'app_disable', 'app_disable_pkgs']],
@@ -3008,7 +3014,7 @@ html[data-style="mono"],html[data-style="mono"] body{
       var d = defaults();
       var fileCfg = migrate(parseKV(sec.CFG));
       saved = {};
-      var LISTS = { protect_pkgs: 1, wl_list: 1, bg_block_pkgs: 1, app_disable_pkgs: 1, x_cache_keep_pkgs: 1, game_mode_pkgs: 1, rr_app_pkgs: 1 };
+      var LISTS = { protect_pkgs: 1, wl_list: 1, bg_block_pkgs: 1, app_disable_pkgs: 1, x_cache_keep_pkgs: 1, game_mode_pkgs: 1, chg_pause_game_pkgs: 1, rr_app_pkgs: 1 };
       Object.keys(d).forEach(function (k) {
         var v = fileCfg[k];
         saved[k] = (v !== undefined && (v !== '' || LISTS[k])) ? v : d[k];
@@ -3366,7 +3372,7 @@ html[data-style="mono"],html[data-style="mono"] body{
   $('bcal-btn').onclick = function () {
     if (!HAS_KSU) return;
     if ($('bcal-btn').dataset.act) {
-      modal('Cancel battery calibration?', '<p>Pause / bypass charging works again right away. You can start a new calibration any time.</p>',
+      modal('Cancel battery calibration?', '<p>Bypass Charging works again right away. You can start a new calibration any time.</p>',
         [{ label: 'Keep going' }, { label: 'Cancel calibration', primary: true, fn: bcalCancel }]);
       return;
     }
@@ -3374,7 +3380,7 @@ html[data-style="mono"],html[data-style="mono"] body{
       '<p>1. Use the phone normally until the battery is at <b>5%</b> (not 0%).</p>' +
       '<p>2. Charge to <b>100% without unplugging</b>.</p>' +
       '<p>3. Keep it plugged in <b>until charging finishes</b> (usually 20&ndash;40 min, at most 1 h).</p>' +
-      '<p>HyperCool sends a notification at each step. Android battery stats are reset now, and Pause / bypass charging waits until the calibration ends. ' +
+      '<p>HyperCool sends a notification at each step. Android battery stats are reset now, and Bypass Charging waits until the calibration ends. ' +
       'If your phone has Optimized / Smart charging, turn it off until it is done.</p>',
       [{ label: 'Not now' }, { label: 'Start', primary: true, fn: bcalStart }]);
   };
@@ -3874,13 +3880,13 @@ html[data-style="mono"],html[data-style="mono"] body{
       ['HyperCool (Glacier) colour', 'The original HyperCool accent is back in Settings, Colors.'],
       ['Clearer recent activity', 'Apps show by name, hibernation status is included, and the last measured screen-off drain stays visible until a new value is ready.'],
       ['Game battery mode', 'Off by default. Games get Android\'s battery mode with a 60 FPS cap and a lower render resolution, so they run cooler.'],
-      ['Pause charging / bypass charging', 'Off by default. Charging pauses at the temperature or level you pick, or while a game is open, and the charger powers the phone instead. Kernels without a charging switch get bypass through a 0 mA charge current. Qualcomm and MediaTek.'],
+      ['Bypass Charging', 'Off by default. Charging pauses at the temperature or level you pick, or while a game is open, and the charger powers the phone instead. Kernels without a charging switch get bypass through a 0 mA charge current. Qualcomm and MediaTek.'],
       ['Battery history and temperature warning', 'Off by default. A 48 h chart of level, temperature and screen-on / screen-off drain on Home, and a notification when the battery gets too hot.'],
       ['Leftover app folders', 'A new one-shot action finds Android/data and Android/obb folders of uninstalled apps, shows them and deletes them when you confirm.'],
       ['Memory bus frequency cap', 'Off by default, Qualcomm. The RAM and system cache bus stays below its top speed for less heat under heavy load, with a lock.'],
       ['Lower screen resolution', 'Off by default. The whole screen is drawn at 90, 80 or 75% with the same sizes; the old values come back when off.'],
       ['C-state aware scheduler', 'Energy Aware Scheduler now also prefers cores that are awake or lightly asleep, on kernels that have it.'],
-      ['Charge limit ~80% removed', 'The night charging limit and its keeper are gone. Use Hold the battery at in Pause / bypass charging instead. A limit set by an older version is released at the next boot.']
+      ['Charge limit ~80% removed', 'The night charging limit and its keeper are gone. Use Hold the battery at in Bypass Charging instead. A limit set by an older version is released at the next boot.']
     ],
     '2.4.1': [
       ['5G off during screen-off and heat', 'Off by default, Android 12 or newer. The phone uses 4G while the screen is off or while Heat guard cools it, then goes back to 5G. Never during a call or tethering.'],
@@ -3903,6 +3909,12 @@ html[data-style="mono"],html[data-style="mono"] body{
       ['Bug report', 'Now also has Heat guard, the wake lock and alarm hunters, Battery Saver and low-battery mode, heat hours, measured capacity and the new standby switches.'],
       ['Recent activity', 'Shows what the wake lock and alarm hunters, the busy-app hold of Heat guard, Low-battery mode and Night Battery Saver did, with app names and a Block in background button for the apps the hunters caught.'],
       ['Fixed', '“Applies after restart” no longer stays on Lower refresh rate for chosen apps (and similar options) after a restart.']
+    ],
+    '2.5.2': [
+      ['Bypass Charging fixed', 'A real bypass is used first, then the 0 mA current limit, and only then the charger input cut. The switch that works is checked once and remembered. More phones are supported, and Xiaomi phones without a real bypass keep the battery near 0 mA. Default pause temperature is now 45 °C.'],
+      ['Game list for bypass', 'Bypass Charging has its own list of games. Empty, it uses the Game battery mode list.'],
+      ['Cooler charging stays at your level', 'The charge current no longer jumps above your limit after a bypass or a replug.'],
+      ['Battery readings on time', 'The mA reading in the status bar refreshes on time again.']
     ]
   };
   function whatsNew(ver) {
@@ -4285,12 +4297,13 @@ html[data-style="mono"],html[data-style="mono"] body{
       ' echo "== dexopt"; [ -f $D/dexopt/state ] && { cat $D/dexopt/state; tail -n 20 $D/dexopt/fail.log 2>/dev/null; };' +
       ' echo "== activity log (last 50)"; tail -n 50 $D/keeper.log 2>/dev/null;' +
       ' echo "== hibernate"; cat $D/hibernate.state 2>/dev/null;' +
-      ' echo "== battery keeper"; cat $D/bat_watch.state $D/batp.node $D/batp.save $D/batp.games 2>/dev/null; echo "== game mode"; cat $D/game.save 2>/dev/null;' +
+      ' echo "== battery keeper"; cat $D/bat_watch.state $D/batp.node $D/batp.node2 $D/batp.save $D/batp.games 2>/dev/null; echo "== game mode"; cat $D/game.save 2>/dev/null;' +
+      ' echo "== gpu"; K=/sys/class/kgsl/kgsl-3d0; for n in default_pwrlevel min_pwrlevel max_pwrlevel thermal_pwrlevel throttling idle_timer; do [ -e $K/$n ] && echo "$n=$(cat $K/$n 2>/dev/null)"; done;' +
       ' echo "== heat guard"; cat $D/heat_watch.state 2>/dev/null; echo; echo "limits:"; cat $D/heat.save 2>/dev/null; echo "apps held:"; cat $D/heat_bg.save 2>/dev/null;' +
       ' echo "== wake lock / alarm hunters"; echo "held now:"; cat $D/wlh.save 2>/dev/null; echo "alarm look:"; head -n 12 $D/alarm.prev 2>/dev/null; echo "slowed:"; grep "^alarm_hunt|" $D/backup/rom.bak 2>/dev/null;' +
-      ' echo "== battery saver / low battery"; echo "low_power=$(settings get global low_power 2>/dev/null) data_saver=$(cmd netpolicy get restrict-background 2>/dev/null)"; ls $D 2>/dev/null | grep "^saver\\."; echo "low.save:"; cat $D/low.save 2>/dev/null;' +
+      ' echo "== battery saver / low battery"; echo "low_power=$(settings get global low_power 2>/dev/null) data_saver=$(cmd netpolicy get restrict-background 2>/dev/null)"; ls $D 2>/dev/null | grep -E "^saver\\.(own|useroff|want)"; echo "low.save:"; cat $D/low.save 2>/dev/null;' +
       ' echo "== heat hours / measured capacity"; cat $D/heat.days 2>/dev/null; cat $D/cap.log 2>/dev/null;' +
-      ' echo "== standby lists"; echo "protected: $(cat $D/protected.list 2>/dev/null | grep -c .) apps"; for x in app_hib dozewl_clean bg_block alarm_quota drain_monitor fastpair_off ble_soff; do echo "$x: $(cat $D/backup/rom.bak 2>/dev/null | grep -c "^$x|") records"; done; grep "^app_hib|" $D/backup/rom.bak 2>/dev/null | cut -d"|" -f4 | head -n 30 | tr "\\n" " "; echo;' +
+      ' echo "== standby lists"; echo "protected: $(cat $D/protected.list 2>/dev/null | grep -c .) apps"; for x in app_hib dozewl_clean bg_block alarm_quota drain_monitor fastpair_off ble_soff; do echo "$x: $(cat $D/backup/rom.bak 2>/dev/null | grep -c "^$x|") records"; done; echo "hibernated: $(grep "^app_hib|" $D/backup/rom.bak 2>/dev/null | cut -d"|" -f4 | head -n 30 | tr "\\n" " ")"; echo "back to optimized: $(grep "^dozewl_clean|" $D/backup/rom.bak 2>/dev/null | cut -d"|" -f4 | head -n 30 | tr "\\n" " ")";' +
       ' echo "== boot log"; cat $D/boot.log 2>/dev/null || echo "(no boot log yet)";' +
       ' } > "$f" 2>&1 || { echo "write failed" >&2; exit 4; }; echo "OK|$f"').then(function (r) {
       var m = /OK\|(.+)/.exec(r.stdout || '');
@@ -4647,7 +4660,7 @@ html[data-style="mono"],html[data-style="mono"] body{
     { p: 'cpu_watch', n: 'cpu_watch', st: 'cpu_watch.state', k: 'cpu', t: 'CPU cap keeper', list: 1 },
     { p: 'rr_watch', n: 'rr_watch', st: 'rr_watch.state', k: 'refresh', t: 'Touch refresh rate keeper', on: ['rr_adapt', 'rr_app'], skAny: 1 },
     { p: 'heat_watch', n: 'heat_watch', st: 'heat_watch.state', k: 'heat', t: 'Heat guard', on: ['heat_guard'], sk: 'heat_guard' },
-    { p: 'bat_watch', n: 'bat_watch', st: 'bat_watch.state', k: 'battery', t: 'Battery keeper', on: ['chg_pause', 'bat_hist', 'temp_warn', 'low_bat', 'night_saver'], skAny: 1 },
+    { p: 'bat_watch', n: 'bat_watch', st: 'bat_watch.state', k: 'battery', t: 'Battery keeper', on: ['chg_pause', 'bat_hist', 'temp_warn', 'low_bat', 'night_saver', 'charge_cool'], skAny: 1 },
     { p: 'cache_keeper', n: 'cache_clean', st: '', k: 'cache', t: 'Cache clean keeper', on: ['x_cache_auto'], sk: 'x_cache_auto' },
     { p: 'bcal_watch', n: 'bcal_watch', st: 'bcal.state', k: 'calibration', t: 'Battery calibration' }
   ];
@@ -4657,7 +4670,9 @@ html[data-style="mono"],html[data-style="mono"] body{
     's=""; [ "$f" != - ] && s=$(head -c 240 "$D/$f" 2>/dev/null | tr "\\n|" "  "); echo "ks|$p|$a|$q|$s"; done; ' +
     '[ -s "$D/cpu_keep.list" ] && echo "ks|cpu_list|1"; true';
   var ksOpen = false, ksRaw = '';
-  function ksOn(x, c) { return (x.on || []).some(function (k) { return String(c[k]) === '1'; }); }
+  // on = 1, or a value other than 0 (Cooler charging keeps its mA there)
+  function ksKey(c, k) { var v = String(c[k]); return v === '1' || (k === 'charge_cool' && /^[1-9][0-9]*$/.test(v)); }
+  function ksOn(x, c) { return (x.on || []).some(function (k) { return ksKey(c, k); }); }
   function ksRender(out) {
     if (out === undefined) out = ksRaw; else ksRaw = out;
     var run = {}, cpuList = false;
@@ -4676,7 +4691,7 @@ html[data-style="mono"],html[data-style="mono"] body{
       var bs = x.sk && status[x.sk] ? status[x.sk] : null;
       // a keeper shared by several features: started when one of them was applied at boot
       if (x.skAny) {
-        var ons = x.on.filter(function (k) { return String(base[k]) === '1' && status[k]; });
+        var ons = x.on.filter(function (k) { return ksKey(base, k) && status[k]; });
         bs = ons.some(function (k) { return status[k].state === 'applied' || status[k].state === 'partial'; }) ? null :
           ons.length ? status[ons[0]] : null;
       }
