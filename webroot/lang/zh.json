@@ -1026,7 +1026,9 @@
   "Off": "关",
   "Applies after restart": "重启后生效",
   "More languages": "更多语言",
-  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "除英语外，WebUI 现在还支持印尼语、简体中文、俄语、法语、西班牙语、波兰语、土耳其语和越南语：工具 > 语言。选“自动”会跟随手机的语言。"
+  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "除英语外，WebUI 现在还支持印尼语、简体中文、俄语、法语、西班牙语、波兰语、土耳其语和越南语：工具 > 语言。选“自动”会跟随手机的语言。",
+  "Bypass Charging on a hot battery": "电池发热时的旁路充电",
+  "The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.": "发热已让充电变得很慢时，不再挑选充电开关，所以会一直用对的那个，换内核后也一样。"
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "{0}（{1}–{2}，0 = 保持原厂，默认 {3}）",

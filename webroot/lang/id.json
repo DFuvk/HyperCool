@@ -1004,7 +1004,9 @@
   "Off": "Mati",
   "Applies after restart": "Berlaku setelah restart",
   "More languages": "Lebih banyak bahasa",
-  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "Selain Inggris, WebUI sekarang bisa tampil dalam Bahasa Indonesia, Mandarin Sederhana, Rusia, Prancis, Spanyol, Polandia, Turki dan Vietnam: Alat, Bahasa. Otomatis mengikuti bahasa HP kamu."
+  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "Selain Inggris, WebUI sekarang bisa tampil dalam Bahasa Indonesia, Mandarin Sederhana, Rusia, Prancis, Spanyol, Polandia, Turki dan Vietnam: Alat, Bahasa. Otomatis mengikuti bahasa HP kamu.",
+  "Bypass Charging on a hot battery": "Bypass Charging saat baterai panas",
+  "The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.": "Switch charging tidak lagi dipilih saat panas sudah membuat pengisian sangat pelan, jadi switch yang benar tetap dipakai, juga setelah ganti kernel."
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "{0} ({1}–{2}, 0 = tetap stok, bawaan {3})",

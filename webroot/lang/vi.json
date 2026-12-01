@@ -1023,7 +1023,9 @@
   "Off": "Tắt",
   "Applies after restart": "Có hiệu lực sau khi khởi động lại",
   "More languages": "Thêm ngôn ngữ",
-  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "Ngoài tiếng Anh, WebUI giờ có thể hiển thị bằng tiếng Indonesia, tiếng Trung giản thể, tiếng Nga, tiếng Pháp, tiếng Tây Ban Nha, tiếng Ba Lan, tiếng Thổ Nhĩ Kỳ và tiếng Việt: Công cụ, Ngôn ngữ. Tự động sẽ theo ngôn ngữ của điện thoại."
+  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "Ngoài tiếng Anh, WebUI giờ có thể hiển thị bằng tiếng Indonesia, tiếng Trung giản thể, tiếng Nga, tiếng Pháp, tiếng Tây Ban Nha, tiếng Ba Lan, tiếng Thổ Nhĩ Kỳ và tiếng Việt: Công cụ, Ngôn ngữ. Tự động sẽ theo ngôn ngữ của điện thoại.",
+  "Bypass Charging on a hot battery": "Sạc bypass khi pin nóng",
+  "The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.": "Công tắc sạc không còn bị chọn khi nhiệt đã khiến sạc rất chậm, nên công tắc đúng vẫn được dùng, kể cả sau khi đổi kernel."
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "{0} ({1}–{2}, 0 = giữ gốc, mặc định {3})",

@@ -1023,7 +1023,9 @@
   "Off": "Désactivé",
   "Applies after restart": "S’applique après redémarrage",
   "More languages": "Plus de langues",
-  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "En plus de l’anglais, la WebUI peut maintenant s’afficher en indonésien, chinois simplifié, russe, français, espagnol, polonais, turc et vietnamien : Outils, Langue. Automatique suit la langue de votre téléphone."
+  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "En plus de l’anglais, la WebUI peut maintenant s’afficher en indonésien, chinois simplifié, russe, français, espagnol, polonais, turc et vietnamien : Outils, Langue. Automatique suit la langue de votre téléphone.",
+  "Bypass Charging on a hot battery": "Charge bypass sur batterie chaude",
+  "The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.": "L’interrupteur de charge n’est plus choisi pendant que la chaleur ralentit déjà fortement la charge : le bon reste utilisé, même après un changement de noyau."
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "{0} ({1}–{2}, 0 = d’origine, par défaut {3})",

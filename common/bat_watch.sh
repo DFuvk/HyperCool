@@ -79,6 +79,7 @@ bypass|$HC_SYS/devices/platform/charger/bypass_charger|0|1
 bypass|$BP/mtk_battery_cmd/current_cmd|0 0|0 1
 bypass|$HC_SYS/class/qcom-battery/charging_enabled|1|0
 bypass|$HC_SYS/class/qcom-battery/night_charging|0|1
+bypass|$HC_SYS/class/qcom-battery/smart_chg|2|3
 bypass|$PS/battery/charge_enabled|1|0
 bypass|$PS/battery/charge_disable|0|1
 bypass|$PS/battery_ext/smart_charging_interruption|0|1
@@ -171,7 +172,8 @@ no_charge() {
   case "$(bstatus)" in Charging) ;; '') return 1 ;; *) return 0 ;; esac
   _c=$(rd "$PS/battery/current_now"); _c=${_c#-}
   case "$_c" in ''|*[!0-9]*) return 1 ;; esac
-  [ "$_c" -gt 20000 ] && _c=$((_c / 1000))
+  # the unit read while it charged (cur_unit) decides: 12 mA in uA (12000) is not 12000 mA
+  if [ -n "$CU" ]; then _c=$((_c / CU)); elif [ "$_c" -gt 20000 ]; then _c=$((_c / 1000)); fi
   [ "$_c" -le 150 ]
 }
 # a battery calibration (needs one full charge) or the charger calibration of Cooler charging (measures
@@ -223,9 +225,15 @@ wr() {
 }
 # battery current as a signed number in mA (current_now is uA on most kernels, mA on some; a charging
 # current read just before the switch tells which: "cur_unit <raw while charging>" sets CU)
-CU=1000
-cur_unit() { _cr=${1#-}; case "$_cr" in ''|*[!0-9]*) return ;; esac; if [ "$_cr" -gt 20000 ]; then CU=1000; elif [ "$_cr" -ge 50 ]; then CU=1; fi; }
-cur_ma() { _cr=$(rd "$PS/battery/current_now"); case "${_cr#-}" in ''|*[!0-9]*) return 1 ;; esac; echo $((_cr / CU)); }
+CU=""
+# A small reading (under 20000) is uA or mA: voltage_now tells (uV ~ 4000000, mV ~ 4000)
+cur_unit() {
+  _cr=${1#-}; case "$_cr" in ''|*[!0-9]*) return ;; esac
+  if [ "$_cr" -gt 20000 ]; then CU=1000; return; fi
+  _cv=$(rd "$PS/battery/voltage_now"); case "$_cv" in ''|*[!0-9]*) _cv=0 ;; esac
+  if [ "$_cv" -gt 100000 ]; then CU=1000; elif [ "$_cv" -ge 2000 ] || [ "$_cr" -ge 50 ]; then CU=1; fi
+}
+cur_ma() { _cr=$(rd "$PS/battery/current_now"); case "${_cr#-}" in ''|*[!0-9]*) return 1 ;; esac; echo $((_cr / ${CU:-1000})); }
 # the switch stopped the charging but the phone now runs on the battery: 250 mA or more still flows
 # (out of the battery: no_charge already made sure it does not go in), in two readings. A real bypass
 # leaves the battery at about 0 mA. $1 = current (mA) while charging, only to know the unit is right
@@ -250,6 +258,12 @@ same() {
   case "$_sv" in *[!0-9\ ]*) return 0 ;; esac
   [ "$_sv" = "$2" ]
 }
+# write-only switches: they read back a status, not the value written (Xiaomi smart_chg shows the
+# charging modes that are on), so only the charge current tells whether they work
+WONLY=" $HC_SYS/class/qcom-battery/smart_chg "
+wo() { case "$WONLY" in *" $1 "*) return 0 ;; esac; return 1; }
+# took <node> <value>: the value written is what the node holds now
+took() { wo "$1" && return 0; same "$(rd "$1")" "$2"; }
 
 # ---------------------------------------------------------------- charging pause
 PAUSED=0; PNODE=""; PNORM=""; PVAL=""; PKIND=""; PSINCE=0; PWHY=""; NPAUSE=0; POK=$PAUSE; BAD=" "
@@ -281,6 +295,8 @@ cands() {
   _k=$(cut -d'|' -f2 "$KF" 2>/dev/null)
   # auto: a remembered cut switch does not go ahead of the bypass ones (it is the last resort)
   [ "$HOW" = auto ] && [ "$(cut -d'|' -f1 "$KF" 2>/dev/null)" = cut ] && _k=""
+  # nor a remembered current regulation while a bypass switch added later was never tried
+  sc_new && [ "$(cut -d'|' -f1 "$KF" 2>/dev/null)" = reg ] && _k=""
   { [ -n "$_k" ] && echo "$NODES" | grep -F "|$_k|"; echo "$NODES"; } | awk -F'|' -v h="$HOW" -v nc="${1:-0}" '
     !s[$2]++ && (h == "auto" || (h == "bypass" && $1 != "cut") || h == $1 || (h == "limit" && $1 == "reg")) && !(nc == 1 && $1 == "cut") { print }'
 }
@@ -346,10 +362,19 @@ gate() {
   _gl=$(level) || return 1
   [ "$_gl" -lt "$NCL" ]
 }
+# Xiaomi's smart_chg (charging while navigating) is a real bypass added after mtbf_current: a phone that
+# remembers mtbf_current tries it once at the next full check (batp.sc marks it as tried)
+SCN=$HC_SYS/class/qcom-battery/smart_chg; SCF=$HC_DATA/batp.sc
+sc_new() { [ -e "$SCN" ] && [ ! -f "$SCF" ] && [ "$HOW" != cut ]; }
+# KANY=1: a switch found on another kernel release is taken too (no check possible now)
 known() {
-  [ "$(cut -d'|' -f3-5 "$KF" 2>/dev/null)" = "ok|$HOW|2" ] || return 1
-  [ "$(cut -d'|' -f6- "$KF" 2>/dev/null)" = "$(uname -r 2>/dev/null)" ] || return 1
+  case "$(cut -d'|' -f3-5 "$KF" 2>/dev/null)" in "ok|$HOW|2"|"ok|$HOW|3") ;; *) return 1 ;; esac
+  [ "${KANY:-0}" = 1 ] || [ "$(cut -d'|' -f6- "$KF" 2>/dev/null)" = "$(uname -r 2>/dev/null)" ] || return 1
   _rk=$(cut -d'|' -f1 "$KF"); _rn=$(cut -d'|' -f2 "$KF")
+  # Auto: an input cut found by an older check (format 2) may come from a check made while the ROM had
+  # already cut the current down (hot battery): checked once more
+  [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ "$(cut -d'|' -f5 "$KF")" != 3 ] && return 1
+  [ "${KANY:-0}" = 1 ] || { [ "$_rk" = reg ] && sc_new && return 1; }
   [ -n "$_rn" ] && [ -e "$_rn" ] || return 1
   case "$BAD" in *" $_rn "*) return 1 ;; esac
   return 0
@@ -379,9 +404,9 @@ known_on() {
     _mx=$(rd "${_rn}_max"); case "$_mx" in ''|*[!0-9]*) return 1 ;; esac
     _pv=$((_mx - 1)); [ "$_nv" -ge "$_pv" ] && return 1
   fi
-  case "$_cur" in *[!0-9\ ]*) ;; *) same "$_cur" "$_pv" && return 1 ;; esac
+  case "$_cur" in *[!0-9\ ]*) ;; *) wo "$_rn" || { same "$_cur" "$_pv" && return 1; } ;; esac
   echo "$_rn|$_nv|$_pv|$_rk" > "$SAVE"
-  wr "$_rn" "$_pv" && same "$(rd "$_rn")" "$_pv" || { wr "$_rn" "$_nv"; rm -f "$SAVE"; return 1; }
+  wr "$_rn" "$_pv" && took "$_rn" "$_pv" || { wr "$_rn" "$_nv"; rm -f "$SAVE"; return 1; }
   PKIND=$_rk; PNODE=$_rn; PNORM=$_nv; PVAL=$_pv; PKF=$KF
   PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1)); PMISS=0
   return 0
@@ -392,9 +417,18 @@ pause_on() {
   known_on "$1" && return 0
   # the full check found only a cut (Auto tries the bypass switches first): no bypass for games
   [ "${1:-0}" = 1 ] && [ "$HOW" != cut ] && known && [ "$_rk" = cut ] && return 2
-  _cl=$(cands "$1")
   # the charging current now, to tell a real bypass from a switch that only stops the charging
   _rc=$(rd "$PS/battery/current_now"); R0X=$_rc; cur_unit "$_rc"; _c0=$(cur_ma) || { sleep 1; _c0=$(cur_ma); }
+  # under 300 mA (the ROM's thermal limit on a hot battery, a weak charger) every switch looks like it
+  # stops the charging and none can be measured: a wrong one would be taken and the right one dropped.
+  # A switch found before (also on another kernel) is used as it is; else the check waits (return 3)
+  case "${_c0#-}" in ''|*[!0-9]*) _c0=0 ;; esac
+  if [ "${_c0#-}" -lt 300 ]; then
+    KANY=1; known_on "$1"; _kr=$?; KANY=0
+    [ "$_kr" = 0 ] && return 0
+    return 3
+  fi
+  _cl=$(cands "$1")
   _tmp=$(echo "$_cl" | while IFS='|' read -r _ki _n _nv _pv; do
     [ -n "$_n" ] && [ -e "$_n" ] || continue
     case "$BAD$CUTLIKE" in *" $_n "*) continue ;; esac
@@ -417,11 +451,11 @@ pause_on() {
       _pv=$((_mx - 1)); [ "$_nv" -ge "$_pv" ] && continue
     fi
     # already at the paused value: the ROM or another tool holds it, not ours to take over
-    case "$_cur" in *[!0-9\ ]*) ;; *) same "$_cur" "$_pv" && continue ;; esac
+    case "$_cur" in *[!0-9\ ]*) ;; *) wo "$_n" || { same "$_cur" "$_pv" && continue; } ;; esac
     # recorded before the write: a keeper stopped in the middle still puts it back
     echo "$_n|$_nv|$_pv|$_ki" > "$SAVE"
     wr "$_n" "$_pv" || { rm -f "$SAVE"; echo "bad|$_n"; continue; }
-    if ! same "$(rd "$_n")" "$_pv"; then wr "$_n" "$_nv"; rm -f "$SAVE"; echo "bad|$_n"; continue; fi
+    if ! took "$_n" "$_pv"; then wr "$_n" "$_nv"; rm -f "$SAVE"; echo "bad|$_n"; continue; fi
     # two readings in a row: one read can catch the driver between two states
     _i=0; _okp=0; _hit=0
     while [ "$_i" -lt "$VER" ]; do
@@ -455,15 +489,17 @@ pause_on() {
       [ "$_nv" = @ ] && { _nv=$(rd "$_b"); case "$_nv" in ''|*[!0-9]*|0) continue ;; esac; }
       if [ "$_pv" = @max ]; then _mx=$(rd "${_b}_max"); case "$_mx" in ''|*[!0-9]*) continue ;; esac; _pv=$((_mx - 1)); fi
       echo "$_b|$_nv|$_pv|cut" > "$SAVE"
-      wr "$_b" "$_pv" && same "$(rd "$_b")" "$_pv" && { _ok="ok|cut|$_b|$_nv|$_pv"; break; }
+      wr "$_b" "$_pv" && took "$_b" "$_pv" && { _ok="ok|cut|$_b|$_nv|$_pv"; break; }
       wr "$_b" "$_nv"; rm -f "$SAVE"
     done
   fi
+  # smart_chg was in this full check (or an earlier switch passed): not tried again for mtbf_current
+  [ -e "$SCN" ] && : > "$SCF"
   [ -n "$_ok" ] || return 2
   PKIND=$(echo "$_ok" | cut -d'|' -f2); PNODE=$(echo "$_ok" | cut -d'|' -f3)
   PNORM=$(echo "$_ok" | cut -d'|' -f4); PVAL=$(echo "$_ok" | cut -d'|' -f5)
   echo "$PNODE|$PNORM|$PVAL|$PKIND" > "$SAVE"
-  echo "$PKIND|$PNODE|ok|$HOW|2|$(uname -r 2>/dev/null)" > "$KF"; PKF=$KF
+  echo "$PKIND|$PNODE|ok|$HOW|3|$(uname -r 2>/dev/null)" > "$KF"; PKF=$KF
   [ "$PKIND" = reg ] && { RA=0; reg_load; }
   PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1)); PMISS=0
   return 0
@@ -476,7 +512,7 @@ pause_off() {
   # back to Cooler charging's level, not to a looser one read when the pause began
   [ "$PNODE" = "$CCN" ] && [ -n "$CCL" ] && case "$_pn" in ''|*[!0-9]*) ;; *) [ "$_pn" -lt "$CCL" ] && _pn=$CCL ;; esac
   wr "$PNODE" "$_pn"
-  same "$(rd "$PNODE")" "$_pn" || wr "$PNODE" "$_pn"
+  took "$PNODE" "$_pn" || wr "$PNODE" "$_pn"
   rm -f "$SAVE"
   PAUSED=0
 }
@@ -540,7 +576,7 @@ pause_tick() {
         # 300 mA or more off 0 for 6 looks in a row: it no longer holds
         if [ $((_now - PSINCE)) -lt 30 ] || [ "${RA#-}" -lt 300 ]; then PMISS=0; else PMISS=$((PMISS + 1)); fi
       else
-        same "$(rd "$PNODE")" "$PVAL" || wr "$PNODE" "$PVAL"
+        took "$PNODE" "$PVAL" || wr "$PNODE" "$PVAL"
       fi
       # the known switch no longer stops the charging (3 looks in a row): forget it, check again
       # (after 10 s: a driver can take a few seconds to cut the current)
@@ -576,6 +612,8 @@ pause_tick() {
   [ "$(bstatus)" = Charging ] || return 0
   _nc=0; [ "$_why" = game ] && _nc=1
   pause_on "$_nc"; _pr=$?
+  # charging too slowly to check a switch now: looked at again at the next tick
+  [ "$_pr" = 3 ] && return 0
   if [ "$_pr" = 0 ]; then
     PWHY=$_why
     case "$_why" in
@@ -858,7 +896,7 @@ rel_save() {
   while IFS='|' read -r _n _nv _pv _pk; do
     [ -n "$_n" ] && [ -e "$_n" ] || continue
     # a current limit that is not ours any more (the ROM changed it) stays as it is
-    [ "$_pk" = limit ] && ! same "$(rd "$_n")" "$_pv" && continue
+    [ "$_pk" = limit ] && ! took "$_n" "$_pv" && continue
     wr "$_n" "$_nv"
   done < "$SAVE"
   rm -f "$SAVE"

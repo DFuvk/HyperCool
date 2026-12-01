@@ -1089,7 +1089,9 @@
   "Your edits are not saved yet.": "",
   "Your own saved settings. Tap to load them.": "",
   "Your phone restarts now. Unsaved changes are saved first.": "",
-  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": ""
+  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "",
+  "Bypass Charging on a hot battery": "",
+  "The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.": ""
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "",

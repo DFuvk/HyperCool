@@ -1,6 +1,14 @@
 # Changelog
 
-> Current build: **v2.5.3 (253)**.
+> Current build: **v2.5.4 (254)**.
+
+## v2.5.4 (254)
+
+- Fixed: Bypass Charging no longer picks a charging switch while the battery is hot and the ROM already keeps the charging very slow (under 300 mA). There every switch looks like it stops the charging, so a wrong one could be kept: a switch found before, also on another kernel release, is used as it is, otherwise the check waits for the next tick.
+- Fixed: In Auto, a switch remembered as an input cut by an older check (format 2) is checked once more when the ROM had already cut the current down, so a real bypass is not missed.
+- New: Xiaomi `qcom-battery/smart_chg` as a bypass switch (write-only, verified by the charge current), tried once on phones that remembered the `mtbf_current` regulation.
+- Fixed: The current unit is read with `voltage_now` when `current_now` is small, so 12 mA is not taken for 12000 mA; the pause checks and the 150 mA bypass test use the right unit.
+- Changed: Bypass results are stored in format 3; write-only switches count as applied by the charge current instead of the read-back value.
 
 ## v2.5.3 (253)
 

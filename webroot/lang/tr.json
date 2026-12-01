@@ -1023,7 +1023,9 @@
   "Off": "Kapalı",
   "Applies after restart": "Yeniden başlattıktan sonra geçerli",
   "More languages": "Daha fazla dil",
-  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "WebUI artık İngilizcenin yanı sıra Endonezce, Basitleştirilmiş Çince, Rusça, Fransızca, İspanyolca, Lehçe, Türkçe ve Vietnamca da gösterilebilir: Araçlar, Dil. Otomatik, telefonunuzun dilini kullanır."
+  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "WebUI artık İngilizcenin yanı sıra Endonezce, Basitleştirilmiş Çince, Rusça, Fransızca, İspanyolca, Lehçe, Türkçe ve Vietnamca da gösterilebilir: Araçlar, Dil. Otomatik, telefonunuzun dilini kullanır.",
+  "Bypass Charging on a hot battery": "Sıcak pilde Bypass Şarj",
+  "The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.": "Isı şarjı zaten çok yavaşlatmışken şarj anahtarı artık seçilmiyor; böylece doğru anahtar, çekirdek değişse bile kullanılmaya devam ediyor."
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "{0} ({1}–{2}, 0 = stok kalsın, varsayılan {3})",

@@ -53,7 +53,8 @@ var HC = window.HC || (window.HC = {});
       ['Cooler charging stays at your level', 'The charge current no longer jumps above your limit after a bypass or a replug.'],
       ['Battery readings on time', 'The mA reading in the status bar refreshes on time again.']
     ],
-    '2.5.3': [
+    '2.5.4': [
+      ['Bypass Charging on a hot battery', 'The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.'],
       ['More languages', 'Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.']
     ]
   };

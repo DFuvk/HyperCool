@@ -1023,7 +1023,9 @@
   "Off": "Выкл",
   "Applies after restart": "Применится после перезагрузки",
   "More languages": "Больше языков",
-  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "Кроме английского, WebUI теперь доступен на индонезийском, упрощённом китайском, русском, французском, испанском, польском, турецком и вьетнамском: «Инструменты» > «Язык». «Автоматически» следует языку телефона."
+  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "Кроме английского, WebUI теперь доступен на индонезийском, упрощённом китайском, русском, французском, испанском, польском, турецком и вьетнамском: «Инструменты» > «Язык». «Автоматически» следует языку телефона.",
+  "Bypass Charging on a hot battery": "Обходная зарядка на горячей батарее",
+  "The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.": "Переключатель зарядки больше не выбирается, пока из-за нагрева зарядка и так идёт очень медленно, поэтому остаётся правильный, в том числе после смены ядра."
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "{0} ({1}–{2}, 0 = как в прошивке, по умолчанию {3})",
