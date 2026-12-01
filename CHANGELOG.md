@@ -1,6 +1,12 @@
 # Changelog
 
-> Current build: **v2.5.2 (252)**.
+> Current build: **v2.5.3 (253)**.
+
+## v2.5.3 (253)
+
+- New: WebUI translations — Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese, alongside English. Pick one in Tools, Language; Automatic follows the phone's language. A text without a translation, or whose English changed since it was translated, stays in English.
+- Changed: The WebUI is split into `webroot/css/style.css`, `webroot/js` (app, theme, translations and feature data) and `webroot/lang/*.json`; `index.html` now holds only the markup.
+- Changed: Feature data, presets and the What's New notes moved to `webroot/js/data/`. Google Sans is a woff2 in `webroot/fonts/` with its OFL there.
 
 ## v2.5.2 (252)
 

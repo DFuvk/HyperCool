@@ -1,0 +1,47 @@
+[
+ {
+  "code": "en",
+  "name": "English",
+  "en": "English"
+ },
+ {
+  "code": "id",
+  "name": "Bahasa Indonesia",
+  "en": "Indonesian"
+ },
+ {
+  "code": "zh",
+  "name": "简体中文",
+  "en": "Chinese (Simplified)"
+ },
+ {
+  "code": "ru",
+  "name": "Русский",
+  "en": "Russian"
+ },
+ {
+  "code": "fr",
+  "name": "Français",
+  "en": "French"
+ },
+ {
+  "code": "es",
+  "name": "Español",
+  "en": "Spanish"
+ },
+ {
+  "code": "pl",
+  "name": "Polski",
+  "en": "Polish"
+ },
+ {
+  "code": "tr",
+  "name": "Türkçe",
+  "en": "Turkish"
+ },
+ {
+  "code": "vi",
+  "name": "Tiếng Việt",
+  "en": "Vietnamese"
+ }
+]
