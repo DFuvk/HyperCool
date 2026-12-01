@@ -33,7 +33,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 
 **Heat and charging**
 - Heat guard: lower big-core limit and refresh rate while the battery is hot; can also hold the busiest background apps, stop app optimizing on the charger and turn on Battery Saver with the screen off
-- Pause / bypass charging when hot, at a level or while gaming (Qualcomm and MediaTek), cooler charging with a current limit
+- Bypass Charging when hot, at a level or while gaming (Qualcomm and MediaTek), cooler charging with a current limit
 - Battery temperature warning that names the busiest app
 - Game battery mode: Android Game Mode with your own FPS cap and render resolution
 
