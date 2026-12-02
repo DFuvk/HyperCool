@@ -12,6 +12,9 @@
 - Fixed: Keeper status names the switch actually in use while the charging is paused.
 - Changed: While a game from the Bypass Charging list is in front and the charger is connected, the keeper looks every few seconds (the shorter of the 20 s and 5 s steps), so the bypass starts soon after the game opens. The Cooler charging level watch uses that step too.
 - New: Recent activity notes when a charging pause ended because the charger was unplugged or went offline, with the switch that was in use.
+- Fixed: A bypass switch that makes the charger go offline for a moment and come back within 15 s is treated as a renegotiation, not an unplug. If the same switch does it twice in a boot, it is dropped and another switch is used, with a line in Recent activity.
+- Fixed: An `mtbf_current` value that ran into the limit (1 or less, 3000 or more) is not kept as the next pause's hold value.
+- Changed: While waiting for the charger to come back after a pause, the keeper checks every few seconds.
 - New: Extended telemetry block turns off Android's ad services (Privacy Sandbox: topics, ad measurement, on-device ad auctions and their logging) on Android 13 and newer.
 - Changed: Network standby saving also keeps Android's Wi-Fi power saving on while the screen is off (`wifi_suspend_optimizations_enabled`).
 - New: Clean junk files clears gallery thumbnail caches (`.thumbnails`), which are made again when needed.

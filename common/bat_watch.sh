@@ -292,6 +292,7 @@ CUTLIKE=" "
 PMISS=0
 GLOW=0
 CCF=0
+OFFT=0; OFFN=""; OFFC=0
 CUTT=$(date +%s)
 PLOGGED=""; CUTWAIT=0; HT=0; HTS=0; HLV=0; HG=0; GNAME=""; NGAME=0
 # candidates in the order to try: the switch that worked before first. $1 = 1: no input cut
@@ -533,7 +534,11 @@ pause_off() {
   [ "$PAUSED" = 1 ] || return 0
   _pn=$PNORM
   # the value that held 0 mA is the start of the next pause
-  [ "$PKIND" = reg ] && { echo "$PVAL|$RM|$RSG|$RCU" > "$REGF"; _pn=0; }
+  # (not a value at the end of the range: that was a correction running into the limit, not a hold)
+  if [ "$PKIND" = reg ]; then
+    [ "$PVAL" -gt 1 ] 2>/dev/null && [ "$PVAL" -lt 3000 ] && echo "$PVAL|$RM|$RSG|$RCU" > "$REGF"
+    _pn=0
+  fi
   # back to Cooler charging's level, not to a looser one read when the pause began
   [ "$PNODE" = "$CCN" ] && [ -n "$CCL" ] && case "$_pn" in ''|*[!0-9]*) ;; *) [ "$_pn" -lt "$CCL" ] && _pn=$CCL ;; esac
   wr "$PNODE" "$_pn"
@@ -573,11 +578,29 @@ pause_tick() {
         unplug) [ "$_pk" = cut ] && CUTWAIT=$((_now + 300))
                 if [ "$_pw" = game ]; then klog battery "Bypass ended" "charger unplugged after $(dur "$_ps")"
                 # a bypass switch that makes the charger look unplugged shows here (or the cable came out)
-                elif [ "$_pk" != cut ]; then klog battery "Charging pause ended" "the charger was unplugged or went offline after $(dur "$_ps") ($(short "$_pnd"))"; fi ;;
+                elif [ "$_pk" != cut ]; then klog battery "Charging pause ended" "the charger was unplugged or went offline after $(dur "$_ps") ($(short "$_pnd"))"; fi
+                [ "$_pk" != cut ] && { OFFT=$_now; OFFN=$_pnd; } ;;
       esac
     fi
     [ "$_sw" = unplug ] && PLOGGED=""
+    # unplugged for longer than a renegotiation: you took the cable out
+    [ "$OFFT" -gt 0 ] && [ $((_now - OFFT)) -gt 15 ] && OFFT=0
     return 0
+  fi
+  # the charger came back within 15 s of going offline during a pause: that is the switch dropping the
+  # charger (renegotiation), not you unplugging it. The second time this boot it is not used any more
+  # (a switch that keeps the charger online is looked for); the input cut stays the last resort
+  if [ "$OFFT" -gt 0 ]; then
+    if [ $((_now - OFFT)) -le 15 ]; then
+      OFFC=$((OFFC + 1))
+      if [ "$OFFC" -ge 2 ]; then
+        BAD="$BAD$OFFN "; OFFC=0
+        [ "$(cut -d'|' -f2 "$NODEF" 2>/dev/null)" = "$OFFN" ] && rm -f "$NODEF"
+        [ "$(cut -d'|' -f2 "$NODEL" 2>/dev/null)" = "$OFFN" ] && rm -f "$NODEL"
+        klog battery "Charging switch checked again" "$(short "$OFFN") made the charger go offline twice, another switch is used"
+      fi
+    fi
+    OFFT=0
   fi
   # what holds the pause: temperature (until 3 C cooler, 2 min at least), level (until 3% lower), game
   if [ "$PT" -gt 0 ] && [ -n "$_t" ]; then
@@ -978,6 +1001,7 @@ while :; do
   ns_tick
   note
   if [ "$PAUSED" = 1 ] && { [ "$PKIND" = limit ] || [ "$PKIND" = reg ]; }; then sleep "$LSTEP"
+  elif [ "$OFFT" -gt 0 ] && [ $(( $(date +%s) - OFFT )) -lt 30 ]; then sleep "$GSTEP"
   elif [ -n "$CCL" ] && [ $(( $(date +%s) - CCF )) -lt 60 ] && plugged; then sleep "$GSTEP"
   # a game from the list is running while charging: looked at every few seconds, so the bypass starts
   # soon after the game comes to the front (only pidof and a few reads; only while plugged in)
