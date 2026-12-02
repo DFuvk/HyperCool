@@ -254,7 +254,7 @@ var HC = window.HC || (window.HC = {});
       o: [['0', 'Off (Android default, every 30 min)'], ['1', 'Every 1 h'], ['2', 'Every 2 h'], ['3', 'Every 4 h']] },
     { k: 'net_save', s: 'rdrain', src: 'rom', risk: 'safe', type: 'toggle', def: '1',
       t: 'Network standby saving',
-      d: 'Always-on mobile data, network suggestions and Wi-Fi wake-up are turned off.', x: 'Mobile data no longer stays connected in the background while you are on Wi-Fi, so the switch from Wi-Fi to mobile data can take a second or two. Wi-Fi also stops turning itself on near saved networks.' },
+      d: 'Always-on mobile data, network suggestions and Wi-Fi wake-up are turned off.', x: 'Mobile data no longer stays connected in the background while you are on Wi-Fi, so the switch from Wi-Fi to mobile data can take a second or two. Wi-Fi also stops turning itself on near saved networks. While the screen is off, Wi-Fi keeps Android\'s power saving (some ROMs turn it off).' },
     { k: 'standby', s: 'rdrain', src: 'rom', risk: 'safe', type: 'toggle', def: '1',
       t: 'Enforce App Standby',
       d: 'Adaptive battery, auto restriction and idle buckets are kept switched on.',
@@ -436,7 +436,7 @@ var HC = window.HC || (window.HC = {});
     { k: 'x_track', s: 'xgoogle', src: 'rom', risk: 'safe', type: 'toggle', def: '1',
       t: 'Extended telemetry block',
       d: 'More reporting is removed, including Play logging and Google check-ins.',
-      x: 'This turns off more telemetry: Play Store logging, Clearcut, the power-menu bug report and slower GMS check-in.' },
+      x: 'This turns off more telemetry: Play Store logging, Clearcut, the power-menu bug report and slower GMS check-in. On Android 13 and newer, Android\'s ad services (Privacy Sandbox: topics, ad measurement and on-device ad auctions) are switched off too.' },
 
     // more: logging & diagnostics
     { k: 'x_log_nuke', s: 'xlog', src: 'rom', risk: 'moderate', type: 'toggle', def: '0',

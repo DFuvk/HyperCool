@@ -2572,12 +2572,13 @@
   $('t-junk').onclick = function () {
     if (!HAS_KSU) return;
     modal('Clean junk files now?',
-      'Deletes crash dumps, ANR traces, tombstones, dropbox entries, WLAN and thermal logs, stale package cache, clears the logcat/dmesg buffers and runs fstrim on /data and /cache. Personal files are not touched.', [
+      'Deletes crash dumps, ANR traces, tombstones, dropbox entries, WLAN and thermal logs, stale package cache, clears the logcat/dmesg buffers and runs fstrim on /data and /cache. Personal files are not touched. Gallery thumbnail caches are cleared too and are made again when needed.', [
       { label: 'Cancel' },
       { label: 'Clean', primary: true, fn: function () {
         var script = [
           'rm -rf /data/anr/* /data/tombstones/* /data/system/dropbox/* /data/system/package_cache/* 2>/dev/null',
           'rm -rf /data/vendor/wlan_logs 2>/dev/null',
+          'for d in /data/media/0/.thumbnails /data/media/0/DCIM/.thumbnails /data/media/0/Pictures/.thumbnails /data/media/0/Movies/.thumbnails; do [ -d "$d" ] && rm -rf "$d"/* 2>/dev/null; done',
           'rm -f /data/vendor/thermal/thermal.dump /data/vendor/thermal/last_thermal.dump /data/vendor/thermal/thermal_history.dump /data/vendor/thermal/thermal_history_last.dump 2>/dev/null',
           'logcat -c >/dev/null 2>&1; dmesg -c >/dev/null 2>&1',
           'fstrim /data >/dev/null 2>&1; fstrim /cache >/dev/null 2>&1',
@@ -2587,7 +2588,7 @@
         exec(script).then(function (r) {
           var ok = /JUNKDONE/.test(r.stdout || '');
           snack(ok ? 'Junk cleaned' : 'Clean finished with errors');
-          kpNote('Junk files cleaned (manual)', ok ? 'crash dumps, ANR traces, old logs removed, fstrim done' : 'finished with errors');
+          kpNote('Junk files cleaned (manual)', ok ? 'crash dumps, ANR traces, old logs and thumbnails removed, fstrim done' : 'finished with errors');
         });
       } }
     ]);

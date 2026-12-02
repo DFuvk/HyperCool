@@ -102,7 +102,7 @@ cnt_fail() { HC_FAIL=$((HC_FAIL + 1)); }
 
 # ================================================================ runtime props
 # Runtime only (resetprop -n): never written to persistent storage.
-HC_DEBUG_PROPS="persist.vendor.ssr.enable_ramdumps=0 persist.sys.offlinelog.kernel=false persist.sys.offlinelog.logcat=false persist.sys.offlinelog.logcatkernel=false debug.atrace.tags.enableflags=0 persist.traced.enable=0 persist.ims.disableDebugLogs=1 persist.ims.disableQXDMLogs=1 persist.ims.disableIMSLogs=1 persist.ims.enableADBLogs=0 persist.data.qmi.adb_logmask=0 persist.debug.wfd.enable=0 persist.android.strictmode=0 profiler.force_disable_err_rpt=1 profiler.force_disable_ulog=1 libc.debug.malloc=0 vidc.debug.level=0 debug.egl.profiler=0 debug.sf.dump=0 debug.hwc.otf=0"
+HC_DEBUG_PROPS="persist.vendor.ssr.enable_ramdumps=0 persist.sys.offlinelog.kernel=false persist.sys.offlinelog.logcat=false persist.sys.offlinelog.logcatkernel=false debug.atrace.tags.enableflags=0 persist.traced.enable=0 persist.ims.disableDebugLogs=1 persist.ims.disableQXDMLogs=1 persist.ims.disableIMSLogs=1 persist.ims.enableADBLogs=0 persist.data.qmi.adb_logmask=0 persist.debug.wfd.enable=0 persist.android.strictmode=0 profiler.force_disable_err_rpt=1 profiler.force_disable_ulog=1 libc.debug.malloc=0 vidc.debug.level=0 debug.egl.profiler=0 debug.sf.dump=0 debug.hwc.otf=0 debug.hwui.skia_tracing_enabled=false debug.hwui.skia_use_perfetto_track_events=false debug.renderengine.skia_tracing_enabled=false debug.renderengine.skia_atrace_enabled=false debug.renderengine.skia_use_perfetto_track_events=false"
 HC_BLUR_PROPS="ro.miui.has_real_blur=0 ro.miui.has_blur=0 ro.miui.backdrop_sampling_enabled=0 persist.sys.background_blur_supported=false persist.sysui.miui_blur_enabled=0 ro.surface_flinger.supports_background_blur=0 ro.sf.blurs_are_expensive=1 disableBlurs=1 enable_blurs_on_windows=0"
 
 # hc_props <list> [persist-only] -> number of props set
@@ -1591,7 +1591,9 @@ f_net_save() {
   set_s net_save global mobile_data_always_on 0
   set_s net_save global network_recommendations_enabled 0
   set_s net_save global wifi_wakeup_enabled 0
-  fin net_save "mobile data no longer kept alive on Wi-Fi"
+  # Android's default (Wi-Fi power saving while the screen is off): some ROMs and tweaks turn it off
+  set_s net_save global wifi_suspend_optimizations_enabled 1
+  fin net_save "mobile data no longer kept alive on Wi-Fi, Wi-Fi power saving kept while the screen is off"
 }
 
 # alarm_quota - Doze: how many "allow while idle" alarms one app may fire per hour (Android 12+ default 72).

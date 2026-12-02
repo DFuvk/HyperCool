@@ -53,8 +53,12 @@ var HC = window.HC || (window.HC = {});
       ['Cooler charging stays at your level', 'The charge current no longer jumps above your limit after a bypass or a replug.'],
       ['Battery readings on time', 'The mA reading in the status bar refreshes on time again.']
     ],
-    '2.5.4': [
-      ['Bypass Charging on a hot battery', 'The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.'],
+    '2.5.5': [
+      ['Bypass Charging, more reliable', 'On Xiaomi phones the bypass also works under 80% through the charging mode for navigation. A switch that slips once on a hot battery is no longer swapped for cutting the charger, also after a reboot.'],
+      ['Ad services off', 'Extended telemetry block also turns off Android\'s ad services (Privacy Sandbox) on Android 13 and newer.'],
+      ['Wi-Fi saves power with the screen off', 'Network standby saving keeps Android\'s Wi-Fi power saving on while the screen is off.'],
+      ['Thumbnails in junk cleaning', 'Clean junk files now also clears gallery thumbnail caches. They are made again when needed.'],
+      ['Less tracing', 'Disable debug and trace props also turns off Skia tracing.'],
       ['More languages', 'Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.']
     ]
   };

@@ -327,6 +327,16 @@ reg_try() {
   # 0 = no limit, the driver's own value. Anything else here was left by another tool or an older
   # keeper: never taken as the normal value, or the charging would stay limited after the pause
   _ro=0
+  # measured before (batp.reg, same sign and unit): that value is checked first. A hot battery can have
+  # the ROM hold the current under what 600 / 1200 need, and then nothing can be measured again
+  _sv=$(cut -d'|' -f1 "$REGF" 2>/dev/null); _sm=$(cut -d'|' -f2 "$REGF" 2>/dev/null)
+  case "$_sv$_sm" in ''|*[!0-9]*) ;; *)
+    if [ "$_sm" -ge 50 ] && [ "$(cut -d'|' -f3 "$REGF")" = "$RSG" ] && [ "$(cut -d'|' -f4 "$REGF")" = "$RCU" ]; then
+      echo "$MTB|$_ro|$_sv|reg" > "$SAVE"
+      _ra=$(reg_avg 6 "$_sv") || _ra=999
+      if [ "${_ra#-}" -le 150 ] && [ "$(bstatus)" != Discharging ]; then echo "$_ro|$_sv|$_sm"; return 0; fi
+    fi ;;
+  esac
   echo "$MTB|$_ro|600|reg" > "$SAVE"
   _r1=$(reg_avg 8 600) && _r2=$(reg_avg 8 1200) || { wr "$MTB" "$_ro"; rm -f "$SAVE"; return 1; }
   _rm=$(( (_r2 - _r1) * 1000 / 600 ))
@@ -366,6 +376,9 @@ gate() {
 # remembers mtbf_current tries it once at the next full check (batp.sc marks it as tried)
 SCN=$HC_SYS/class/qcom-battery/smart_chg; SCF=$HC_DATA/batp.sc
 sc_new() { [ -e "$SCN" ] && [ ! -f "$SCF" ] && [ "$HOW" != cut ]; }
+bootid() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
+# a switch other than the input cut is there on this phone
+alt_sw() { for _an in $(cands 0 | awk -F'|' '$1 != "cut" { print $2 }'); do [ -e "$_an" ] && return 0; done; return 1; }
 # KANY=1: a switch found on another kernel release is taken too (no check possible now)
 known() {
   case "$(cut -d'|' -f3-5 "$KF" 2>/dev/null)" in "ok|$HOW|2"|"ok|$HOW|3") ;; *) return 1 ;; esac
@@ -374,6 +387,9 @@ known() {
   # Auto: an input cut found by an older check (format 2) may come from a check made while the ROM had
   # already cut the current down (hot battery): checked once more
   [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ "$(cut -d'|' -f5 "$KF")" != 3 ] && return 1
+  # Auto: the input cut is the last resort. Picked because the other switches failed once (heat, the
+  # firmware busy), it is kept for that boot only; after a reboot the others are tried again
+  [ "${KANY:-0}" != 1 ] && [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ "$(cat "$KF.boot" 2>/dev/null)" != "$(bootid)" ] && alt_sw && return 1
   [ "${KANY:-0}" = 1 ] || { [ "$_rk" = reg ] && sc_new && return 1; }
   [ -n "$_rn" ] && [ -e "$_rn" ] || return 1
   case "$BAD" in *" $_rn "*) return 1 ;; esac
@@ -500,6 +516,7 @@ pause_on() {
   PNORM=$(echo "$_ok" | cut -d'|' -f4); PVAL=$(echo "$_ok" | cut -d'|' -f5)
   echo "$PNODE|$PNORM|$PVAL|$PKIND" > "$SAVE"
   echo "$PKIND|$PNODE|ok|$HOW|3|$(uname -r 2>/dev/null)" > "$KF"; PKF=$KF
+  if [ "$PKIND" = cut ]; then bootid > "$KF.boot"; else rm -f "$KF.boot"; fi
   [ "$PKIND" = reg ] && { RA=0; reg_load; }
   PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1)); PMISS=0
   return 0
@@ -575,6 +592,11 @@ pause_tick() {
         reg_tick
         # 300 mA or more off 0 for 6 looks in a row: it no longer holds
         if [ $((_now - PSINCE)) -lt 30 ] || [ "${RA#-}" -lt 300 ]; then PMISS=0; else PMISS=$((PMISS + 1)); fi
+      elif wo "$PNODE"; then
+        # nothing to read back: when the charging comes back it is switched off and on again (the
+        # firmware can drop the mode on its own, writing the same value again is then ignored)
+        # (once, at the first look that sees it charging: the firmware needs a few seconds to take it)
+        if [ "$PMISS" = 0 ] && [ $((_now - PSINCE)) -ge 10 ] && ! no_charge; then wr "$PNODE" "$PNORM"; sleep 1; wr "$PNODE" "$PVAL"; fi
       else
         took "$PNODE" "$PVAL" || wr "$PNODE" "$PVAL"
       fi

@@ -337,7 +337,21 @@ f_x_track() {
     set_s x_track global "$_k" 0
   done
   set_s x_track global gms_checkin_timeout_min 120
-  fin x_track "extended GMS/usage telemetry off"
+  # Android 13+: the ad services module (Privacy Sandbox) runs its own jobs for topics, ad measurement,
+  # on-device ad auctions and their logging. Its kill switches stop them; put back (deleted) when off
+  _xa=""
+  if [ "$(getprop ro.build.version.sdk)" -ge 33 ] 2>/dev/null; then
+    for _k in global_kill_switch topics_kill_switch measurement_kill_switch fledge_select_ads_kill_switch \
+              mdd_background_task_kill_switch mdd_logger_kill_switch background_jobs_logging_kill_switch; do
+      set_d x_track adservices "$_k" true
+    done
+    for _k in cobalt_logging_enabled adservice_error_logging_enabled measurement_enable_app_package_name_logging \
+              fledge_app_package_name_logging; do
+      set_d x_track adservices "$_k" false
+    done
+    _xa=", ad services (Privacy Sandbox) off"
+  fi
+  fin x_track "extended GMS/usage telemetry off$_xa"
 }
 
 # ================================================================ MORE: logging
