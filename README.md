@@ -72,6 +72,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 - Quick presets: Recommended, Max battery, Cool gaming, Custom
 - Recent activity, keeper status, search
 - Battery check, battery history, idle drain, top battery use, wake sources, CPU use now, battery calibration
+- WebUI in English, Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish, Vietnamese and Arabic
 - Bug report in one tap
 
 ## Screenshots
