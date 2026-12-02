@@ -289,6 +289,8 @@ cc_tick() {
 CUTLIKE=" "
 PMISS=0
 GLOW=0
+CCF=0
+CUTT=$(date +%s)
 PLOGGED=""; CUTWAIT=0; HT=0; HTS=0; HLV=0; HG=0; GNAME=""; NGAME=0
 # candidates in the order to try: the switch that worked before first. $1 = 1: no input cut
 cands() {
@@ -389,7 +391,11 @@ known() {
   [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ "$(cut -d'|' -f5 "$KF")" != 3 ] && return 1
   # Auto: the input cut is the last resort. Picked because the other switches failed once (heat, the
   # firmware busy), it is kept for that boot only; after a reboot the others are tried again
-  [ "${KANY:-0}" != 1 ] && [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ "$(cat "$KF.boot" 2>/dev/null)" != "$(bootid)" ] && alt_sw && return 1
+  # (also when the current is too low to check: the ROM holds it near 0 anyway, the check waits)
+  [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ "$(cat "$KF.boot" 2>/dev/null)" != "$(bootid)" ] && alt_sw && return 1
+  # and in the same boot the other switches get a new try every 30 minutes (what failed may have been
+  # the heat or a busy firmware): the input cut stays the very last resort
+  if [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ $(( $(date +%s) - CUTT )) -ge 1800 ] && alt_sw; then BAD=" "; return 1; fi
   [ "${KANY:-0}" = 1 ] || { [ "$_rk" = reg ] && sc_new && return 1; }
   [ -n "$_rn" ] && [ -e "$_rn" ] || return 1
   case "$BAD" in *" $_rn "*) return 1 ;; esac
@@ -516,7 +522,7 @@ pause_on() {
   PNORM=$(echo "$_ok" | cut -d'|' -f4); PVAL=$(echo "$_ok" | cut -d'|' -f5)
   echo "$PNODE|$PNORM|$PVAL|$PKIND" > "$SAVE"
   echo "$PKIND|$PNODE|ok|$HOW|3|$(uname -r 2>/dev/null)" > "$KF"; PKF=$KF
-  if [ "$PKIND" = cut ]; then bootid > "$KF.boot"; else rm -f "$KF.boot"; fi
+  if [ "$PKIND" = cut ]; then bootid > "$KF.boot"; CUTT=$(date +%s); else rm -f "$KF.boot"; fi
   [ "$PKIND" = reg ] && { RA=0; reg_load; }
   PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1)); PMISS=0
   return 0
@@ -532,6 +538,9 @@ pause_off() {
   took "$PNODE" "$_pn" || wr "$PNODE" "$_pn"
   rm -f "$SAVE"
   PAUSED=0
+  # the firmware can drop the thermal level when a mode ends: Cooler charging's level at once, then
+  # looked at every few seconds for a minute
+  CCF=$(date +%s); cc_tick
 }
 short() { echo "${1#"$HC_SYS"/class/}" | sed "s#^$BP/##"; }
 how_txt() {
@@ -596,7 +605,7 @@ pause_tick() {
         # nothing to read back: when the charging comes back it is switched off and on again (the
         # firmware can drop the mode on its own, writing the same value again is then ignored)
         # (once, at the first look that sees it charging: the firmware needs a few seconds to take it)
-        if [ "$PMISS" = 0 ] && [ $((_now - PSINCE)) -ge 10 ] && ! no_charge; then wr "$PNODE" "$PNORM"; sleep 1; wr "$PNODE" "$PVAL"; fi
+        if [ "$PMISS" = 0 ] && [ $((_now - PSINCE)) -ge 10 ] && ! no_charge; then wr "$PNODE" "$PNORM"; sleep 1; wr "$PNODE" "$PVAL"; CCF=$_now; cc_tick; fi
       else
         took "$PNODE" "$PVAL" || wr "$PNODE" "$PVAL"
       fi
@@ -902,7 +911,8 @@ note() {
     printf 'temp=%s level=%s' "${_t:-?}" "${_l:-?}"
     [ "$PAUSE" = 1 ] && printf ' pause=%s%s pauses=%s' "$([ "$PAUSED" = 1 ] && echo on || echo off)" \
       "$([ "$POK" = 0 ] && echo ",unavailable")" "$NPAUSE"
-    [ "$PAUSE" = 1 ] && [ -s "$NODEF" ] && printf ' switch=%s' "$(short "$(cut -d'|' -f2 "$NODEF")")"
+    if [ "$PAUSED" = 1 ]; then printf ' switch=%s' "$(short "$PNODE")"
+    elif [ "$PAUSE" = 1 ] && [ -s "$NODEF" ]; then printf ' switch=%s' "$(short "$(cut -d'|' -f2 "$NODEF")")"; fi
     [ "$PAUSE" = 1 ] && [ "$GAME" = 1 ] && printf ' gaming=%s game_bypasses=%s' "$([ "$PAUSED" = 1 ] && [ "$PWHY" = game ] && echo on || echo off)" "$NGAME"
     [ "$WARN" = 1 ] && printf ' warnings=%s' "$NWARN"
     [ "$HIST" = 1 ] && printf ' samples=%s' "$HN"
@@ -964,5 +974,6 @@ while :; do
   ns_tick
   note
   if [ "$PAUSED" = 1 ] && { [ "$PKIND" = limit ] || [ "$PKIND" = reg ]; }; then sleep "$LSTEP"
+  elif [ -n "$CCL" ] && [ $(( $(date +%s) - CCF )) -lt 60 ] && plugged; then sleep "$LSTEP"
   elif plugged || [ "$PAUSED" = 1 ]; then sleep "$STEP"; else sleep "$ISTEP"; fi
 done

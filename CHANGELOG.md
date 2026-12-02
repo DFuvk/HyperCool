@@ -7,6 +7,9 @@
 - Fixed: Bypass Charging on a hot battery keeps the switch it already has instead of swapping it for the charger input cut, also after a reboot. An Auto input cut is kept for that boot only; after a reboot the bypass switches are tried again.
 - Fixed: Xiaomi `smart_chg` (charging while navigating) now holds under 80% too: when the firmware drops the write-only switch and charging comes back, the normal value is written and then the paused value again.
 - Fixed: A previously measured `mtbf_current` value is checked first on a hot battery, where the ROM may hold the current under what the 600 / 1200 mA steps need.
+- Fixed: In Auto, the bypass switches get a new try every 30 minutes in the same boot instead of waiting for a reboot; the charger input cut stays the last resort.
+- Fixed: Cooler charging's level is written back as soon as a bypass ends and watched for a minute, so a thermal level the firmware drops does not leave the charge current loose.
+- Fixed: Keeper status names the switch actually in use while the charging is paused.
 - New: Extended telemetry block turns off Android's ad services (Privacy Sandbox: topics, ad measurement, on-device ad auctions and their logging) on Android 13 and newer.
 - Changed: Network standby saving also keeps Android's Wi-Fi power saving on while the screen is off (`wifi_suspend_optimizations_enabled`).
 - New: Clean junk files clears gallery thumbnail caches (`.thumbnails`), which are made again when needed.
