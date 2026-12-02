@@ -610,3 +610,30 @@ html[data-style="mono"],html[data-style="mono"] body{
 [data-style="mono"]:root[data-blur="1"] .tab.active{background:color-mix(in srgb,var(--sec) 85%,transparent)}
 [data-style="mono"] .notice{border:1px solid color-mix(in srgb,var(--bad) 35%,transparent)}
 @media (prefers-reduced-motion:reduce){[data-style="mono"] .btn,[data-style="mono"] .item,[data-style="mono"] .sw .thumb{transition:none}}
+
+/* right-to-left languages (Arabic) */
+[dir="rtl"] .stat{padding:0 16px 0 0;border-left:0;border-right:1px solid var(--line)}
+[dir="rtl"] .stat:first-child{padding-right:0;border-right:0}
+[dir="rtl"] .stat b small,[dir="rtl"] .chev2,[dir="rtl"] .dxnow .dxapp small{margin-left:0;margin-right:4px}
+[dir="rtl"] .chev,[dir="rtl"] .chev2{transform:scaleX(-1)}
+[dir="rtl"] .ctl .chev{margin-right:0;margin-left:8px}
+[dir="rtl"] .more{padding:0 62px 16px 14px}
+[dir="rtl"] .sub-row.inl,[dir="rtl"] .selrow{padding:0 62px 14px 14px}
+[dir="rtl"] .ks-head{padding:0 4px 0 0;text-align:right}
+[dir="rtl"] .pill select{padding:9px 14px 9px 30px}
+[dir="rtl"] .pill:after{right:auto;left:12px}
+[dir="rtl"] .num input{text-align:left}
+[dir="rtl"] .psave{text-align:right}
+[dir="rtl"] .st.pending svg,[dir="rtl"] .swatch,[dir="rtl"] .bh-leg i,[dir="rtl"] .summary .lbl{margin-right:0;margin-left:6px}
+[dir="rtl"] .bcpop td+td,[dir="rtl"] .ccard td+td{text-align:left;padding-left:0;padding-right:10px}
+[dir="rtl"] .kp-log .kd,[dir="rtl"] .kp-log .kp-app{padding-left:0;padding-right:2px}
+[dir="rtl"] .wk-steps{padding-left:0;padding-right:20px}
+[dir="rtl"] .sw .track{transform:scaleX(-1)}
+[dir="rtl"] .sw .thumb svg{transform:scaleX(-1)}
+@media (max-width:340px){
+  [dir="rtl"] .stat{padding:12px 0 0;border-right:0}
+  [dir="rtl"] .item .row>.chev{margin-left:0;margin-right:auto}
+  [dir="rtl"] .home-actions .row .btn{text-align:left}
+  [dir="rtl"] .more,[dir="rtl"] .sub-row.inl,[dir="rtl"] .selrow{padding-right:14px}
+}
+[dir="rtl"] .stat span{white-space:normal}

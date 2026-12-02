@@ -1024,7 +1024,7 @@
   "Off": "关",
   "Applies after restart": "重启后生效",
   "More languages": "更多语言",
-  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.": "除英语外，WebUI 现在还支持印尼语、简体中文、俄语、法语、西班牙语、波兰语、土耳其语和越南语：工具 > 语言。选“自动”会跟随手机的语言。",
+  "Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish, Vietnamese and Arabic (right to left): Tools, Language. Automatic follows the language of your phone.": "除英语外，WebUI 现在还支持印尼语、简体中文、俄语、法语、西班牙语、波兰语、土耳其语、越南语和阿拉伯语（从右到左）：工具 > 语言。选“自动”会跟随手机的语言。",
   "Bypass Charging, more reliable": "旁路充电更可靠",
   "On Xiaomi phones the bypass also works under 80% through the charging mode for navigation. A switch that slips once on a hot battery is no longer swapped for cutting the charger, also after a reboot.": "小米手机在电量低于 80% 时，也能通过导航充电模式实现旁路充电。电池发热时开关偶尔失灵一次，不会再被换成断开充电器，重启后也一样。",
   "Mobile data no longer stays connected in the background while you are on Wi-Fi, so the switch from Wi-Fi to mobile data can take a second or two. Wi-Fi also stops turning itself on near saved networks. While the screen is off, Wi-Fi keeps Android's power saving (some ROMs turn it off).": "使用 Wi-Fi 时，移动数据不再在后台保持连接，所以从 Wi-Fi 切到移动数据可能要一两秒。Wi-Fi 也不会在已保存的网络附近自己打开。 屏幕关闭时，Wi-Fi 会保持 Android 的省电模式（有些 ROM 会把它关掉）。",

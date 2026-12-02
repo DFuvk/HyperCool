@@ -59,7 +59,7 @@ var HC = window.HC || (window.HC = {});
       ['Wi-Fi saves power with the screen off', 'Network standby saving keeps Android\'s Wi-Fi power saving on while the screen is off.'],
       ['Thumbnails in junk cleaning', 'Clean junk files now also clears gallery thumbnail caches. They are made again when needed.'],
       ['Less tracing', 'Disable debug and trace props also turns off Skia tracing.'],
-      ['More languages', 'Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.']
+      ['More languages', 'Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish, Vietnamese and Arabic (right to left): Tools, Language. Automatic follows the language of your phone.']
     ]
   };
 })();

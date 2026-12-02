@@ -15,6 +15,8 @@
 - Fixed: A bypass switch that makes the charger go offline for a moment and come back within 15 s is treated as a renegotiation, not an unplug. If the same switch does it twice in a boot, it is dropped and another switch is used, with a line in Recent activity.
 - Fixed: An `mtbf_current` value that ran into the limit (1 or less, 3000 or more) is not kept as the next pause's hold value.
 - Changed: While waiting for the charger to come back after a pause, the keeper checks every few seconds.
+- Fixed: Xiaomi `smart_chg` is tried before `night_charging`; a remembered `night_charging` is not used while `smart_chg` is present and has not failed twice on the phone (`night_charging` can make the charger drop off and renegotiate). After two failed checks, `night_charging` is used again.
+- New: Arabic (العربية) with a right-to-left layout; the Language list marks it New. Automatic follows the phone's language.
 - New: Extended telemetry block turns off Android's ad services (Privacy Sandbox: topics, ad measurement, on-device ad auctions and their logging) on Android 13 and newer.
 - Changed: Network standby saving also keeps Android's Wi-Fi power saving on while the screen is off (`wifi_suspend_optimizations_enabled`).
 - New: Clean junk files clears gallery thumbnail caches (`.thumbnails`), which are made again when needed.

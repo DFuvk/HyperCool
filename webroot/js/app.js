@@ -265,9 +265,10 @@
   // WebUI's storage; a new version brings its own list)
   var NEW_VER = '2.5.0';
   var NEW_KEYS = ['wl_hunt', 'alarm_hunt', 'low_bat', 'night_saver', 'app_hib', 'drain_monitor', 'alarm_quota',
-    'dozewl_clean', 'fastpair_off', 'ble_soff', 'heat_guard', 'chg_pause'];
+    'dozewl_clean', 'fastpair_off', 'ble_soff', 'heat_guard', 'chg_pause', 'ap_lang'];
   // features changed again later carry their own version (the tag comes back once)
-  var NEW_VER_OF = { chg_pause: '2.5.2' };
+  var NEW_VER_OF = { chg_pause: '2.5.2', ap_lang: '2.5.5' };
+  var NEW_LANGS = ['ar'];
   function newVer(k) { return NEW_VER_OF[k] || NEW_VER; }
   var newSeen = {};
   try { (JSON.parse(localStorage.getItem('hc_new_seen') || '[]') || []).forEach(function (x) { newSeen[x] = 1; }); } catch (e) { newSeen = {}; }
@@ -3526,11 +3527,12 @@
     $('ap-lang-sum').textContent = p === 'auto' ? HC.t('Automatic') + ' (' + langName(HC.lang) + ')' : langName(p);
   }
   function apLangDlg() {
+    var newL = isNew('ap_lang'); seenNew('ap_lang');
     var p = HC.langPref(), rows = [{ code: 'auto', name: HC.t('Automatic'), sub: HC.t('Same as the phone') }].concat(HC.langs);
     var html = rows.map(function (l) {
       var on = l.code === p;
       return '<div class="aprow" data-lang="' + esc(l.code) + '" role="button" tabindex="0" aria-pressed="' + on + '"><div class="l"><b data-noi18n>' + esc(l.name) + '</b>' +
-        (l.sub || (l.en && l.en !== l.name) ? '<span' + (l.sub ? '' : ' data-noi18n') + '>' + esc(l.sub || l.en) + '</span>' : '') + '</div>' + (on ? '<span class="lang-on" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') + '</div>';
+        (l.sub || (l.en && l.en !== l.name) ? '<span' + (l.sub ? '' : ' data-noi18n') + '>' + esc(l.sub || l.en) + '</span>' : '') + '</div>' + (newL && NEW_LANGS.indexOf(l.code) >= 0 ? '<span class="tag t-new">New</span>' : '') + (on ? '<span class="lang-on" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') + '</div>';
     }).join('');
     modal('Language', html, [{ label: 'Close', primary: true }]);
     Array.prototype.forEach.call($('m-body').querySelectorAll('[data-lang]'), function (r) {
@@ -3543,6 +3545,7 @@
     });
   }
   $('ap-lang').onclick = apLangDlg;
+  if (isNew('ap_lang')) { var lm = document.createElement('div'); lm.className = 'meta'; lm.innerHTML = '<span class="tag t-new" id="new-ap_lang">New</span>'; $('ap-lang-sum').after(lm); }
   apLangSum();
   $('ap-blur-sw').onchange = function () { window.HCTheme.set({ b: this.checked ? 1 : 0 }); };
   $('ap-blur-txt').onclick = function () { var s = $('ap-blur-sw'); s.checked = !s.checked; s.onchange(); };

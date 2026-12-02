@@ -80,8 +80,8 @@ bypass|$HC_SYS/class/qcom-battery/battery_charging_enabled|1|0
 bypass|$HC_SYS/devices/platform/charger/bypass_charger|0|1
 bypass|$BP/mtk_battery_cmd/current_cmd|0 0|0 1
 bypass|$HC_SYS/class/qcom-battery/charging_enabled|1|0
-bypass|$HC_SYS/class/qcom-battery/night_charging|0|1
 bypass|$HC_SYS/class/qcom-battery/smart_chg|2|3
+bypass|$HC_SYS/class/qcom-battery/night_charging|0|1
 bypass|$PS/battery/charge_enabled|1|0
 bypass|$PS/battery/charge_disable|0|1
 bypass|$PS/battery_ext/smart_charging_interruption|0|1
@@ -302,6 +302,7 @@ cands() {
   [ "$HOW" = auto ] && [ "$(cut -d'|' -f1 "$KF" 2>/dev/null)" = cut ] && _k=""
   # nor a remembered current regulation while a bypass switch added later was never tried
   sc_new && [ "$(cut -d'|' -f1 "$KF" 2>/dev/null)" = reg ] && _k=""
+  sc_first && [ "$_k" = "$NCN" ] && _k=""
   { [ -n "$_k" ] && echo "$NODES" | grep -F "|$_k|"; echo "$NODES"; } | awk -F'|' -v h="$HOW" -v nc="${1:-0}" '
     !s[$2]++ && (h == "auto" || (h == "bypass" && $1 != "cut") || h == $1 || (h == "limit" && $1 == "reg")) && !(nc == 1 && $1 == "cut") { print }'
 }
@@ -381,6 +382,11 @@ gate() {
 # remembers mtbf_current tries it once at the next full check (batp.sc marks it as tried)
 SCN=$HC_SYS/class/qcom-battery/smart_chg; SCF=$HC_DATA/batp.sc
 sc_new() { [ -e "$SCN" ] && [ ! -f "$SCF" ] && [ "$HOW" != cut ]; }
+# smart_chg goes ahead of night_charging at every level (night_charging can make the charger drop off and
+# renegotiate): a remembered night_charging is not used while smart_chg is there and has not failed its
+# check on this phone twice (batp.scbad counts); where smart_chg does not hold, night_charging is used
+SCB=$HC_DATA/batp.scbad
+sc_first() { [ -e "$SCN" ] && [ "$(cat "$SCB" 2>/dev/null)" != 2 ] && [ "$HOW" != cut ] && case "$BAD" in *" $SCN "*) false ;; *) true ;; esac; }
 bootid() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
 # a switch other than the input cut is there on this phone
 alt_sw() { for _an in $(cands 0 | awk -F'|' '$1 != "cut" { print $2 }'); do [ -e "$_an" ] && return 0; done; return 1; }
@@ -400,6 +406,7 @@ known() {
   # the heat or a busy firmware): the input cut stays the very last resort
   if [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ $(( $(date +%s) - CUTT )) -ge 1800 ] && alt_sw; then BAD=" "; return 1; fi
   [ "${KANY:-0}" = 1 ] || { [ "$_rk" = reg ] && sc_new && return 1; }
+  [ "${KANY:-0}" = 1 ] || { [ "$_rn" = "$NCN" ] && sc_first && return 1; }
   [ -n "$_rn" ] && [ -e "$_rn" ] || return 1
   case "$BAD" in *" $_rn "*) return 1 ;; esac
   return 0
@@ -503,7 +510,7 @@ pause_on() {
     # the battery still charges: this switch does nothing on this phone
     wr "$_n" "$_nv"; rm -f "$SAVE"; echo "bad|$_n"
   done)
-  for _b in $(echo "$_tmp" | sed -n 's/^bad|//p'); do BAD="$BAD$_b "; done
+  for _b in $(echo "$_tmp" | sed -n 's/^bad|//p'); do BAD="$BAD$_b "; [ "$_b" = "$SCN" ] && { [ -f "$SCB" ] && echo 2 > "$SCB" || echo 1 > "$SCB"; }; done
   for _b in $(echo "$_tmp" | sed -n 's/^cutlike|\([^|]*\)|.*/\1/p'); do CUTLIKE="$CUTLIKE$_b "; done
   _ok=$(echo "$_tmp" | grep '^ok|' | head -n 1)
   # no real bypass and no input cut here: Auto, outside a game, takes such a switch as the cut
