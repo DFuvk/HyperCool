@@ -57,6 +57,8 @@ reg_load() {
 GAMEF=$HC_DATA/batp.games
 CSV=$HC_DATA/bat_hist.csv
 STEP=${HC_BSTEP:-20}; ISTEP=${HC_BSTEP_IDLE:-60}; LSTEP=${HC_BSTEP_LIM:-5}; HSTEP=${HC_BHIST:-300}
+# the faster of the two while a game is running and charging (5 s on a phone)
+GSTEP=$(awk -v a="$STEP" -v b="$LSTEP" 'BEGIN { print (a < b) ? a : b }' 2>/dev/null); [ -n "$GSTEP" ] || GSTEP=$LSTEP
 VER=${HC_BVER:-6}; MINP=${HC_BMIN:-120}; LOW=15
 [ -f "$MODDIR/common/klog.sh" ] && . "$MODDIR/common/klog.sh" || { klog() { :; }; kstop() { :; }; }
 # Battery Saver owners and the low-battery changes (common/saver.sh)
@@ -562,14 +564,16 @@ pause_tick() {
   if [ -n "$_sw" ]; then
     HT=0; HLV=0; HG=0
     if [ "$PAUSED" = 1 ]; then
-      _pk=$PKIND; _pw=$PWHY; _ps=$PSINCE
+      _pk=$PKIND; _pw=$PWHY; _ps=$PSINCE; _pnd=$PNODE
       pause_off
       case "$_sw" in
         low) klog battery "Charging resumed" "battery at ${_l}%, under ${LOW}%" ;;
         calib) klog battery "Charging resumed" "a battery or charger calibration started" ;;
         # a cut charger input can look unplugged: wait 5 min before the next pause
         unplug) [ "$_pk" = cut ] && CUTWAIT=$((_now + 300))
-                [ "$_pw" = game ] && klog battery "Bypass ended" "charger unplugged after $(dur "$_ps")" ;;
+                if [ "$_pw" = game ]; then klog battery "Bypass ended" "charger unplugged after $(dur "$_ps")"
+                # a bypass switch that makes the charger look unplugged shows here (or the cable came out)
+                elif [ "$_pk" != cut ]; then klog battery "Charging pause ended" "the charger was unplugged or went offline after $(dur "$_ps") ($(short "$_pnd"))"; fi ;;
       esac
     fi
     [ "$_sw" = unplug ] && PLOGGED=""
@@ -974,6 +978,10 @@ while :; do
   ns_tick
   note
   if [ "$PAUSED" = 1 ] && { [ "$PKIND" = limit ] || [ "$PKIND" = reg ]; }; then sleep "$LSTEP"
-  elif [ -n "$CCL" ] && [ $(( $(date +%s) - CCF )) -lt 60 ] && plugged; then sleep "$LSTEP"
+  elif [ -n "$CCL" ] && [ $(( $(date +%s) - CCF )) -lt 60 ] && plugged; then sleep "$GSTEP"
+  # a game from the list is running while charging: looked at every few seconds, so the bypass starts
+  # soon after the game comes to the front (only pidof and a few reads; only while plugged in)
+  # shellcheck disable=SC2086
+  elif [ "$GAME" = 1 ] && [ "$PAUSED" = 0 ] && plugged && [ -n "$(pidof $GL 2>/dev/null)" ]; then sleep "$GSTEP"
   elif plugged || [ "$PAUSED" = 1 ]; then sleep "$STEP"; else sleep "$ISTEP"; fi
 done
