@@ -45,7 +45,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 **Screen off**
 - Adaptive screen-off profile, deep CPU sleep, UFS power saving
 - Keep Wi-Fi on; Location / Bluetooth, mobile data / NFC and 5G off after a few minutes (back at screen-on)
-- Sensors paused for apps during screen-off, di daftar fitur screen-off 
+- Sensors paused for apps during screen-off
 - Hibernate background apps a few minutes after screen-off (protected, default and in-use apps skipped)
 - Wake lock hunter and alarm hunter
 - F2FS cleanup and app optimization once a week
