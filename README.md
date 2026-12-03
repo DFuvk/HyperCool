@@ -45,6 +45,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 **Screen off**
 - Adaptive screen-off profile, deep CPU sleep, UFS power saving
 - Keep Wi-Fi on; Location / Bluetooth, mobile data / NFC and 5G off after a few minutes (back at screen-on)
+- Sensors paused for apps during screen-off, di daftar fitur screen-off 
 - Hibernate background apps a few minutes after screen-off (protected, default and in-use apps skipped)
 - Wake lock hunter and alarm hunter
 - F2FS cleanup and app optimization once a week
@@ -66,6 +67,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 - Scheduler, I/O and kernel tuning, balanced system defaults, MiGT / Metis / perfmgr off
 - RAM optimizer, multitasking profile, ZRAM size and compression
 - Faster network connections (TCP / BBR, for speed rather than battery)
+- Flexible jobs wait for charging (Android 14+)
 - Auto app cache clean, fewer background jobs, compact background apps when RAM is low
 
 **Home**
