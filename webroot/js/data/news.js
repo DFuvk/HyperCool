@@ -60,6 +60,13 @@ var HC = window.HC || (window.HC = {});
       ['Thumbnails in junk cleaning', 'Clean junk files now also clears gallery thumbnail caches. They are made again when needed.'],
       ['Less tracing', 'Disable debug and trace props also turns off Skia tracing.'],
       ['More languages', 'Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish, Vietnamese and Arabic (right to left): Tools, Language. Automatic follows the language of your phone.']
+    ],
+    '2.5.6': [
+      ['Lighter defaults', 'Background apps on little cores and Faster network connections are now off by default. When you turn on Background apps on little cores, it only takes the top of the little cores\' speed. GPU power collapse uses a 64 ms idle timer (a shorter ROM timer is kept) and the stock start level. Values you set yourself are kept.'],
+      ['Fewer SurfaceFlinger debug props', 'Disable debug and trace props and Extra logging props off no longer set SurfaceFlinger, composer or RenderEngine debug props. Adaptive refresh rate and Disable UI blur keep theirs.'],
+      ['Sensors paused for apps', 'New in Screen off: a while after the screen goes off, apps that still listen to sensors get no sensor data until the screen turns on.'],
+      ['Jobs wait for the charger', 'Fewer background jobs can also let flexible jobs wait for charging on Android 14 and newer.'],
+      ['Quieter kernel', 'Reduce leftover kernel logging also stops kernel audit records and dnotify.']
     ]
   };
 })();

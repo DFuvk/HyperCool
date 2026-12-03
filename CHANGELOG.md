@@ -1,6 +1,16 @@
 # Changelog
 
-> Current build: **v2.5.5 (255)**.
+> Current build: **v2.5.6 (256)**.
+
+## v2.5.6 (256)
+
+- Changed: Background apps on little cores and Faster network connections are off by default. Turning Background apps on little cores on now takes only the top of the little cores' speed (background apps 80%, Android's own background work 90%, as a share of the little cores' top speed), so background work still finishes quickly. Values you set yourself are kept.
+- Changed: GPU power collapse uses a 64 ms idle timer (a ROM that already uses a shorter one keeps it) and the stock start level after idle.
+- Changed: Disable debug and trace props and Extra logging props off no longer set SurfaceFlinger, composer or RenderEngine debug props. Adaptive refresh rate and Disable UI blur keep theirs.
+- New: Screen off, Sensors paused for apps — a while after the screen goes off, apps that still listen to sensors get no sensor data until the screen turns on. Skipped during a call, for apps playing audio, running a foreground service or in Protected apps.
+- New: Fewer background jobs can also let flexible jobs wait for charging and a battery that is not low on Android 14 and newer.
+- Changed: Reduce leftover kernel logging also stops kernel audit records and dnotify.
+- Changed: The config moves to `cfg_ver=5`; existing values are migrated once, and anything set by hand keeps its old meaning.
 
 ## v2.5.5 (255)
 

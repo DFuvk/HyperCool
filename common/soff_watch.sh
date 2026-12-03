@@ -6,12 +6,13 @@
 # background app compaction (COMPACT=1: common/compact.sh, 90 s after the screen goes off, low RAM only)
 # and Location / Bluetooth off after a long screen-off (RADIO=1, RBT=1 adds Bluetooth, RMIN minutes: common/radio.sh)
 # and mobile data / NFC off after a screen-off (DATA=1, DMIN minutes, DMOB=1 mobile data, DNFC=1 NFC: common/radio.sh)
+# and sensors paused for user apps that still listen to them a while after a screen-off (SNS=1, SNMIN minutes)
 # and automatic app optimization (DXF=1, DXM mode: dex2oat, screen off 10 min, once a week, no force recompile: common/dxauto.sh)
 # and hibernation of background apps (HIB=1: common/hibernate.sh, settings read live)
 # and 5G off after a screen-off (NRS=1, NRMIN minutes: common/nr.sh, shared with Heat guard)
 # and the screen-off drain check (DRA=1: notification on high drain, the app that held wake locks the longest)
 # and F2FS garbage collection (GCF=1: screen off 10 min, once a week, battery under GCT-5 C; GCGB trigger in GB, GCTRIM=1 adds fstrim, GCT stop temperature: common/f2gc.sh)
-PCT=$1 GPU=$2 BST=$3 TCH=$4 CAP=${5:-0} PROF=${6:-1} WIFI=${7:-0} COMPACT=${8:-0} RADIO=${9:-0} RBT=${10:-0} RMIN=${11:-15} GCF=${12:-0} GCGB=${13:-4} GCTRIM=${14:-1} GCT=${15:-45} DXF=${16:-0} DXM=${17:-speed-profile} DATA=${18:-0} DMIN=${19:-10} DMOB=${20:-1} DNFC=${21:-1} DRA=${22:-0} HIB=${23:-0} NRS=${24:-0} NRMIN=${25:-5} WLH=${26:-0} ALH=${27:-0}
+PCT=$1 GPU=$2 BST=$3 TCH=$4 CAP=${5:-0} PROF=${6:-1} WIFI=${7:-0} COMPACT=${8:-0} RADIO=${9:-0} RBT=${10:-0} RMIN=${11:-15} GCF=${12:-0} GCGB=${13:-4} GCTRIM=${14:-1} GCT=${15:-45} DXF=${16:-0} DXM=${17:-speed-profile} DATA=${18:-0} DMIN=${19:-10} DMOB=${20:-1} DNFC=${21:-1} DRA=${22:-0} HIB=${23:-0} NRS=${24:-0} NRMIN=${25:-5} WLH=${26:-0} ALH=${27:-0} SNS=${28:-0} SNMIN=${29:-10}
 HC_DATA=/data/adb/hypercool
 MODDIR=/data/adb/modules/hypercool
 PIDF=$HC_DATA/soff_watch.pid
@@ -298,6 +299,51 @@ hib_stop() {
 # Never: protected / default / bound / essential apps (protected.list), apps playing audio, during a call.
 WLSAVE=$HC_DATA/wlh.save
 WLEVERY=${HC_WLEVERY:-600}
+# Sensors for apps during screen-off: one look per screen-off period, after SNMIN minutes. Only user apps
+# with an open sensor connection right now (dumpsys sensorservice) are paused (cmd sensorservice
+# set-uid-state <pkg> idle: no more sensor events), so the cost is a single dumpsys. Never during a call,
+# never apps playing audio, running a foreground service (workout tracking, navigation) or in Protected
+# apps. Put back (reset-uid-state) at screen-on; the list is saved first, so a killed keeper is undone
+# at the next start, and a reboot clears it anyway.
+SNSAVE=$HC_DATA/soff_sensors.save
+case "$SNMIN" in ''|*[!0-9]*) SNMIN=10 ;; esac
+SNDELAY=${HC_SNDELAY:-$((SNMIN * 60))}
+_snnext=0; _sndone=1; _sncnt=0; _snlast=""
+sns_off() {
+  _scs=$(dumpsys telephony.registry </dev/null 2>/dev/null | grep 'mCallState=')
+  [ -n "$_scs" ] && printf '%s\n' "$_scs" | grep -qvE 'mCallState=0([^0-9]|$)' && return 0
+  _suids=$(dumpsys sensorservice </dev/null 2>/dev/null | tr -d '\r' | sed -n 's/.*| *uid \([0-9][0-9]*\) *|.*/\1/p' | awk '$1 % 100000 >= 10000' | sort -u)
+  [ -n "$_suids" ] || return 0
+  _saud=" $(dumpsys audio </dev/null 2>/dev/null | grep 'state:started' | sed -n 's#.*u/pid:\([0-9]*\)/.*#\1#p' | sort -u | tr '\n' ' ') "
+  _spk=$(cmd package list packages -U -3 </dev/null 2>/dev/null | tr -d '\r')
+  _sn=0
+  for _su in $_suids; do
+    case "$_saud" in *" $_su "*) continue ;; esac
+    case "$(cmd activity get-uid-state "$_su" </dev/null 2>/dev/null)" in [0-5]|[0-5]" "*|*FOREGROUND_SERVICE*|*TOP*|*PERSISTENT*) continue ;; esac
+    _sps=$(printf '%s\n' "$_spk" | sed -n "s/^package:\([A-Za-z0-9._]*\) uid:$_su\$/\1/p")
+    [ -n "$_sps" ] || continue
+    _sok=1; for _sp in $_sps; do prot "$_sp" && _sok=0; done
+    [ "$_sok" = 1 ] || continue
+    for _sp in $_sps; do
+      grep -qxF "$_sp" "$SNSAVE" 2>/dev/null && continue
+      echo "$_sp" >> "$SNSAVE"
+      if cmd sensorservice set-uid-state "$_sp" idle </dev/null >/dev/null 2>&1; then
+        _sn=$((_sn + 1))
+      else
+        sed -i "/^$_sp\$/d" "$SNSAVE" 2>/dev/null
+      fi
+    done
+  done
+  [ "$_sn" -gt 0 ] && klog screen-off "Sensors paused for apps" "$_sn app(s) still listening to sensors with the screen off; back at screen-on"
+  return 0
+}
+sns_restore() {
+  [ -s "$SNSAVE" ] || return 0
+  while read -r _sp; do
+    [ -n "$_sp" ] && cmd sensorservice reset-uid-state "$_sp" </dev/null >/dev/null 2>&1
+  done < "$SNSAVE"
+  : > "$SNSAVE"
+}
 _wlnext=0; _wlcnt=0; _wllast=""
 prot() { grep -qxF "$1" "$HC_DATA/protected.list" 2>/dev/null; }
 # "<uid> <seconds>" of partial wake locks held now; the app in the WorkSource counts when there is one
@@ -495,12 +541,13 @@ restore() {
   fi
 }
 
-trap 'jobs_stop; restore; radio_restore; data_restore; nr_back; wl_back; ev_stop; rm -f "$PIDF"; exit 0' TERM INT HUP
+trap 'jobs_stop; restore; radio_restore; data_restore; nr_back; wl_back; sns_restore; ev_stop; rm -f "$PIDF"; exit 0' TERM INT HUP
 # values left by a keeper that was killed while the screen was off
 restore
 radio_restore
 data_restore
 nr_back
+sns_restore
 gcf_restore restart
 dxa_stop restart
 : >> "$SAVE"
@@ -525,7 +572,7 @@ feed_now() {
 note() {
   [ -n "$1" ] && { _scr=$1; _since=$(date '+%H:%M:%S'); }
   feed_now; _fd=$_fn
-  echo "screen=$_scr since=$_since changed=$(grep -c . "$SAVE") offs=$_offs feed=$_fd$([ "$SCR_BLBAD" = 1 ] && echo " backlight=ignored")${_al:+ last_off_caps=$_al}$([ "$WIFI" = 1 ] && echo " wifi_on=$_wcnt${_wlast:+ wifi_last=$_wlast}${_wpause:+ wifi_pauses=$_wpause}")$([ "$RADIO" = 1 ] && echo " radio_off=$_rcnt${_rlast:+ radio_last=$_rlast}")$([ "$DATA" = 1 ] && echo " data_off=$_dcnt${_dlast:+ data_last=$_dlast}")$([ "$GCF" = 1 ] && echo " gc_runs=$_gcnt${_glast:+ gc_last=$_glast}")$([ "$DXF" = 1 ] && echo " dex_runs=$_xcnt${_xlast:+ dex_last=$_xlast}")$([ "$HIB" = 1 ] && echo " hib_runs=$_hcnt${_hlast:+ hib_last=$_hlast}")$([ "$NRS" = 1 ] && echo " nr_off=$_ncnt${_nlast:+ nr_last=$_nlast}")$([ "$WLH" = 1 ] && echo " wl_hunts=$_wlcnt${_wllast:+ wl_last=$_wllast}") put_back=$_bok${_blast:+ put_back_last=$_blast}" > "$STATE"
+  echo "screen=$_scr since=$_since changed=$(grep -c . "$SAVE") offs=$_offs feed=$_fd$([ "$SCR_BLBAD" = 1 ] && echo " backlight=ignored")${_al:+ last_off_caps=$_al}$([ "$WIFI" = 1 ] && echo " wifi_on=$_wcnt${_wlast:+ wifi_last=$_wlast}${_wpause:+ wifi_pauses=$_wpause}")$([ "$RADIO" = 1 ] && echo " radio_off=$_rcnt${_rlast:+ radio_last=$_rlast}")$([ "$DATA" = 1 ] && echo " data_off=$_dcnt${_dlast:+ data_last=$_dlast}")$([ "$GCF" = 1 ] && echo " gc_runs=$_gcnt${_glast:+ gc_last=$_glast}")$([ "$DXF" = 1 ] && echo " dex_runs=$_xcnt${_xlast:+ dex_last=$_xlast}")$([ "$HIB" = 1 ] && echo " hib_runs=$_hcnt${_hlast:+ hib_last=$_hlast}")$([ "$NRS" = 1 ] && echo " nr_off=$_ncnt${_nlast:+ nr_last=$_nlast}")$([ "$WLH" = 1 ] && echo " wl_hunts=$_wlcnt${_wllast:+ wl_last=$_wllast}")$([ "$SNS" = 1 ] && echo " sensor_pauses=$_sncnt${_snlast:+ sensor_last=$_snlast}") put_back=$_bok${_blast:+ put_back_last=$_blast}" > "$STATE"
 }
 note on
 while :; do
@@ -544,6 +591,7 @@ while :; do
       [ "$RADIO" = 1 ] && { _rsince=$(date +%s); _rdone=0; _rtries=0; _rnext=$((_rsince + RDELAY)); }
       [ "$DATA" = 1 ] && { _dnext=$(( $(date +%s) + DDELAY )); _ddone=0; _dtries=0; _dseen=0; }
       [ "$NRS" = 1 ] && { _nnext=$(( $(date +%s) + NDELAY )); _ndone=0; }
+      [ "$SNS" = 1 ] && { _snnext=$(( $(date +%s) + SNDELAY )); _sndone=0; }
       if [ "$WLH" = 1 ]; then _wlm=$(cfgv wl_hunt_min 10); case "$_wlm" in ''|*[!0-9]*) _wlm=10 ;; esac; _wlnext=$(( $(date +%s) + ${HC_WLDELAY:-$((_wlm * 60))} )); fi
       # one look at a time (a quick off / on / off must not start a second one)
       if [ "$ALH" = 1 ] && ! { [ -n "$_alj" ] && kill -0 "$_alj" 2>/dev/null; }; then alarm_hunt >/dev/null 2>&1 & _alj=$!; fi
@@ -674,6 +722,17 @@ while :; do
         [ "$_nkw" -lt "$_ew" ] && _ew=$_nkw
       fi
     fi
+    if [ "$SNS" = 1 ] && [ "$_sndone" = 0 ]; then
+      _snk=$(date +%s)
+      if [ "$_snk" -ge "$_snnext" ]; then
+        _sndone=1
+        _snb=$(lines "$SNSAVE"); sns_off
+        [ "$(lines "$SNSAVE")" -gt "$_snb" ] && { _sncnt=$((_sncnt + 1)); _snlast=$(date '+%H:%M:%S'); note ""; }
+      else
+        _snw=$((_snnext - _snk)); [ "$_snw" -lt 1 ] && _snw=1
+        [ "$_snw" -lt "$_ew" ] && _ew=$_snw
+      fi
+    fi
     if [ "$GCF" = 1 ] && [ "$_gdone" = 0 ]; then
       _gkn=$(date +%s)
       if [ "$_gkn" -ge "$_gnext" ]; then
@@ -736,6 +795,7 @@ while :; do
       data_restore
       _ndone=1; nr_back
       wl_back
+      _sndone=1; sns_restore
       note on
       # one line per screen-off period, and only when something was switched (no line for a plain on/off)
       _kl=$((_rb + _rrb + _drb))
@@ -773,6 +833,7 @@ radio_restore
 data_restore
 nr_back
 wl_back
+sns_restore
 ev_stop
 rm -f "$PIDF"
 kstop screen-off "${_why:-stopped}, values put back"

@@ -102,7 +102,7 @@ cnt_fail() { HC_FAIL=$((HC_FAIL + 1)); }
 
 # ================================================================ runtime props
 # Runtime only (resetprop -n): never written to persistent storage.
-HC_DEBUG_PROPS="persist.vendor.ssr.enable_ramdumps=0 persist.sys.offlinelog.kernel=false persist.sys.offlinelog.logcat=false persist.sys.offlinelog.logcatkernel=false debug.atrace.tags.enableflags=0 persist.traced.enable=0 persist.ims.disableDebugLogs=1 persist.ims.disableQXDMLogs=1 persist.ims.disableIMSLogs=1 persist.ims.enableADBLogs=0 persist.data.qmi.adb_logmask=0 persist.debug.wfd.enable=0 persist.android.strictmode=0 profiler.force_disable_err_rpt=1 profiler.force_disable_ulog=1 libc.debug.malloc=0 vidc.debug.level=0 debug.egl.profiler=0 debug.sf.dump=0 debug.hwc.otf=0 debug.hwui.skia_tracing_enabled=false debug.hwui.skia_use_perfetto_track_events=false debug.renderengine.skia_tracing_enabled=false debug.renderengine.skia_atrace_enabled=false debug.renderengine.skia_use_perfetto_track_events=false"
+HC_DEBUG_PROPS="persist.vendor.ssr.enable_ramdumps=0 persist.sys.offlinelog.kernel=false persist.sys.offlinelog.logcat=false persist.sys.offlinelog.logcatkernel=false debug.atrace.tags.enableflags=0 persist.traced.enable=0 persist.ims.disableDebugLogs=1 persist.ims.disableQXDMLogs=1 persist.ims.disableIMSLogs=1 persist.ims.enableADBLogs=0 persist.data.qmi.adb_logmask=0 persist.debug.wfd.enable=0 persist.android.strictmode=0 profiler.force_disable_err_rpt=1 profiler.force_disable_ulog=1 libc.debug.malloc=0 vidc.debug.level=0 debug.egl.profiler=0 debug.hwui.skia_tracing_enabled=false debug.hwui.skia_use_perfetto_track_events=false"
 HC_BLUR_PROPS="ro.miui.has_real_blur=0 ro.miui.has_blur=0 ro.miui.backdrop_sampling_enabled=0 persist.sys.background_blur_supported=false persist.sysui.miui_blur_enabled=0 ro.surface_flinger.supports_background_blur=0 ro.sf.blurs_are_expensive=1 disableBlurs=1 enable_blurs_on_windows=0"
 
 # hc_props <list> [persist-only] -> number of props set
@@ -475,7 +475,7 @@ hc_gpu_dev() {
 f_gpu_idle() {
   on gpu_idle || { st gpu_idle off; return; }
   _k=/sys/class/kgsl/kgsl-3d0
-  _t=$(rng gpu_idle_timer 20 20 200)
+  _t=$(rng gpu_idle_timer 64 20 200)
   cnt_reset
   if [ ! -d "$_k" ] || ! on_qcom_ok; then
     on_mtk_ok || { fin gpu_idle "" "no Adreno kgsl device"; return; }
@@ -494,12 +494,20 @@ f_gpu_idle() {
   wn "$_k/bus_split" 1
   _th=$(cfg gpu_throttle 1); [ "$_th" = 0 ] || _th=1
   wn "$_k/throttling" "$_th"
-  [ "$_t" -gt 0 ] && wn "$_k/idle_timer" "$_t"
-  if [ "$_t" -gt 0 ]; then _td="idle_timer ${_t}ms"; else _td="idle_timer stock"; fi
+  # the default (64 ms) only ever shortens the ROM timer: a ROM that already uses a shorter one keeps it.
+  # A value you set yourself is always written.
+  _ti=$(rd "$_k/idle_timer"); case "$_ti" in ''|*[!0-9]*) _ti=0 ;; esac
+  if [ "$_t" -gt 0 ] && { [ "$_t" != 64 ] || [ "$_ti" = 0 ] || [ "$_t" -lt "$_ti" ]; }; then
+    wn "$_k/idle_timer" "$_t"; _td="idle_timer ${_t}ms"
+  elif [ "$_t" -gt 0 ]; then
+    cnt_ok; _td="idle_timer ${_ti}ms (ROM value kept: not longer than 64 ms)"
+  else
+    _td="idle_timer stock"
+  fi
   # after idle the GPU starts at its lowest allowed level (min_pwrlevel) and steps up from there
   _dpl=""
   _mpl=$(rd "$_k/min_pwrlevel")
-  [ "$(cfg gpu_idle_low 1)" = 0 ] && _mpl=x
+  [ "$(cfg gpu_idle_low 0)" = 0 ] && _mpl=x
   case "$_mpl" in ''|*[!0-9]*) ;; *)
     [ -f "$_k/default_pwrlevel" ] && [ "$(rd "$_k/default_pwrlevel")" != "$_mpl" ] && wn "$_k/default_pwrlevel" "$_mpl" && _dpl=", starts at level $_mpl" ;;
   esac
@@ -568,9 +576,28 @@ f_input_boost_off() {
   fin input_boost_off "kernel touch boost disabled"
 }
 
+# bg_uval <value>: uclamp.max to write (two decimals), empty = leave stock. Uses _rel / _lc / _bc of f_bg_cpuset.
+bg_uval() {
+  [ "$1" -gt 0 ] && [ "$1" -lt 100 ] || return 0
+  if [ "$_rel" = 1 ]; then
+    [ -n "$_lc" ] || return 0
+    awk -v p="$1" -v l="$_lc" -v b="$_bc" 'BEGIN { v = p * l / b; if (v < 1) v = 1; if (v >= 100) exit; printf "%.2f", v }'
+  else
+    echo "$1"
+  fi
+}
+# bg_uput <node> <value>: only lowers the limit; a ROM that already set a lower one keeps it
+bg_uput() {
+  _cur=$(rd "$1")
+  case "$_cur" in max|'') ;; *) awk -v c="$_cur" -v n="$2" 'BEGIN { exit !(c + 0 <= n + 0) }' && { cnt_ok; return 0; } ;; esac
+  wn "$1" "$2"
+}
 f_bg_cpuset() {
   on bg_cpuset || { st bg_cpuset off; return; }
-  _uc=$(rng bg_uclamp 25 10 100)
+  _uc=$(rng bg_uclamp 80 10 100)
+  # bg_rel=1: the limits are a share of the little cores' top speed, so the same value does the same on
+  # every phone (uclamp.max itself is a share of the biggest core). 0 = the older plain uclamp.max value.
+  _rel=$(cfg bg_rel 1)
   cnt_reset
   _lp=$(hc_little_policy)
   _cpus=$(rd "$_lp/related_cpus")
@@ -587,18 +614,29 @@ f_bg_cpuset() {
       wn "/dev/cpuset/$_g/cpus" "$_range"
     done
   fi
-  if [ "$_uc" -gt 0 ] && [ "$_uc" -lt 100 ]; then
-    for _g in background restricted; do
-      [ -f "/dev/cpuctl/$_g/cpu.uclamp.max" ] && wn "/dev/cpuctl/$_g/cpu.uclamp.max" "$_uc"
-    done
+  # little-core capacity as a share of the biggest core (1024 = biggest); unknown = no relative limit
+  _lc=""
+  if [ "$_rel" = 1 ] && [ -n "$_first" ]; then
+    _lc=$(rd "/sys/devices/system/cpu/cpu$_first/cpu_capacity")
+    _bc=$(cat /sys/devices/system/cpu/cpu*/cpu_capacity 2>/dev/null | sort -n | tail -n 1)
+    case "$_lc$_bc" in ''|*[!0-9]*) _lc="" ;; *) [ "$_bc" -gt 0 ] || _lc="" ;; esac
   fi
-  if [ "$_uc" -gt 0 ] && [ "$_uc" -lt 100 ]; then _ud="uclamp.max ${_uc}%"; else _ud="uclamp stock"; fi
+  _uc_v=$(bg_uval "$_uc")
+  if [ -n "$_uc_v" ]; then
+    for _g in background restricted; do
+      [ -f "/dev/cpuctl/$_g/cpu.uclamp.max" ] && bg_uput "/dev/cpuctl/$_g/cpu.uclamp.max" "$_uc_v"
+    done
+    _ud="uclamp.max ${_uc_v}%$([ "$_rel" = 1 ] && echo " (${_uc}% of the little cores' top speed)")"
+  else
+    _ud="uclamp stock"
+  fi
   # system-background (sync, backup, media scan, updates of Android itself): its own uclamp.max (0 = stock),
   # and latency_sensitive off so the scheduler can pack that work on cores already awake
-  _su=$(rng bg_sys_uclamp 50 10 100)
+  _su=$(rng bg_sys_uclamp 90 10 100)
   _sg=/dev/cpuctl/system-background
-  if [ "$_su" -gt 0 ] && [ "$_su" -lt 100 ] && [ -f "$_sg/cpu.uclamp.max" ]; then
-    wn "$_sg/cpu.uclamp.max" "$_su" && _ud="$_ud, system background ${_su}%"
+  _su_v=$(bg_uval "$_su")
+  if [ -n "$_su_v" ] && [ -f "$_sg/cpu.uclamp.max" ]; then
+    bg_uput "$_sg/cpu.uclamp.max" "$_su_v" && _ud="$_ud, system background ${_su_v}%"
   fi
   if [ "$(cfg bg_sys_latency 1)" = 1 ] && [ -f "$_sg/cpu.uclamp.latency_sensitive" ]; then
     [ "$(rd "$_sg/cpu.uclamp.latency_sensitive")" = 0 ] || wn "$_sg/cpu.uclamp.latency_sensitive" 0
@@ -767,6 +805,8 @@ f_soff_prof() {
   # Location / Bluetooth left off by a keeper that was killed (or a reboot) while the screen was off
   RSAVE=$HC_DATA/soff_radio.save
   DSAVE=$HC_DATA/soff_data.save
+  # sensor pauses (soff_sensors) live in sensorservice memory only: a reboot already cleared them
+  rm -f "$HC_DATA/soff_sensors.save"
   # shellcheck source=/dev/null
   [ -f "$MODDIR/common/radio.sh" ] && . "$MODDIR/common/radio.sh" && { radio_restore; data_restore; }
   # gc_urgent / wake lock left by a GC run that was cut by a reboot or a killed keeper
@@ -784,6 +824,7 @@ f_soff_prof() {
   _hib=0; on hibernate && _hib=1
   _wlh=0; on wl_hunt && _wlh=1
   _alh=0; on alarm_hunt && _alh=1
+  _sns=0; on soff_sensors && _sns=1
   # 5G off during screen-off: decided by f_nr_off (runs before this)
   _nrs=${HC_NRS:-0}; _nrm=${HC_NRMIN:-5}
   _dxm=speed-profile
@@ -804,7 +845,16 @@ f_soff_prof() {
   [ "$_hib" = 0 ] && st hibernate off
   [ "$_wlh" = 0 ] && st wl_hunt off
   if [ "$_alh" = 0 ]; then restore_feature alarm_hunt; st alarm_hunt off; fi
-  [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
+  [ "$_sns" = 0 ] && st soff_sensors off
+  _snm=10
+  if [ "$_sns" = 1 ]; then
+    _snm=$(rng soff_sensors_min 10 5 120); [ "$_snm" = 0 ] && _snm=10
+    case "$(cmd sensorservice help </dev/null 2>&1)" in
+      *set-uid-state*) ;;
+      *) st soff_sensors skipped "this Android has no 'cmd sensorservice set-uid-state'"; _sns=0 ;;
+    esac
+  fi
+  [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
   _sc=30; _sg=1; _sb=1; _st=0; _cc=0
   if [ "$_prof" = 1 ]; then
     _sc=$(rng soff_cpu 30 30 90); [ "$_sc" = 0 ] && _sc=30
@@ -819,14 +869,14 @@ f_soff_prof() {
     if ! ls -d /sys/devices/system/cpu/cpufreq/policy* >/dev/null 2>&1; then
       st soff_prof skipped "no cpufreq policies"
       _prof=0
-      [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
+      [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
     fi
   fi
   if [ "$_wfk" = 1 ]; then
     command -v svc >/dev/null 2>&1 && command -v cmd >/dev/null 2>&1 || {
       st wifi_keep skipped "no svc/cmd command on this Android"
       _wfk=0
-      [ "$_prof" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
+      [ "$_prof" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
     }
   fi
   if [ "$_cmp" = 1 ]; then
@@ -834,7 +884,7 @@ f_soff_prof() {
     case "$_co" in ''|*"Unknown command"*|*"unknown command"*)
       st x_compact skipped "this ROM has no 'cmd activity compact'"
       _cmp=0
-      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return ;;
+      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return ;;
     esac
   fi
   _rbt=0; _rmin=5
@@ -844,7 +894,7 @@ f_soff_prof() {
     command -v settings >/dev/null 2>&1 && command -v cmd >/dev/null 2>&1 || {
       st soff_radio skipped "no settings/cmd command on this Android"
       _rad=0
-      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
+      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
     }
   fi
   _dmin=5; _dmob=1; _dnfc=1
@@ -859,7 +909,7 @@ f_soff_prof() {
       st soff_data skipped "no settings/svc command on this Android"
       _dat=0
     fi
-    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_dat" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_dat" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
   fi
   _gcb=4; _gct=1; _gcm=45
   if [ "$_gcf" = 1 ]; then
@@ -871,7 +921,7 @@ f_soff_prof() {
     elif ! _gcd=$(gcf_dev); then
       st f2fs_gc skipped "/data is not F2FS or this kernel has no gc_urgent / unusable nodes"; _gcf=0
     fi
-    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
   fi
   if [ "$_dxf" = 1 ]; then
     if [ ! -f "$MODDIR/common/dxauto.sh" ] || [ ! -f "$MODDIR/common/dexopt.sh" ]; then
@@ -879,16 +929,16 @@ f_soff_prof() {
     elif ! command -v cmd >/dev/null 2>&1 || ! cmd package </dev/null 2>&1 | grep -q compile; then
       st x_dexopt_auto skipped "this ROM has no 'cmd package compile'"; _dxf=0
     fi
-    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && return
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
   fi
   _bl=""
   for _b in /sys/class/backlight/*/brightness /sys/class/leds/lcd-backlight/brightness; do
     [ -f "$_b" ] && { _bl=${_b#/sys/class/}; break; }
   done
   if command -v nice >/dev/null 2>&1; then
-    nohup nice -n 19 sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" >/dev/null 2>&1 &
+    nohup nice -n 19 sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" "$_sns" "$_snm" >/dev/null 2>&1 &
   else
-    nohup sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" >/dev/null 2>&1 &
+    nohup sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" "$_sns" "$_snm" >/dev/null 2>&1 &
   fi
   _i=0
   while [ "$_i" -lt 5 ] && ! hc_soff_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
@@ -913,6 +963,7 @@ f_soff_prof() {
       st hibernate applied "apps running in the background (user apps and preinstalled apps with a launcher icon) $_hbm $(cfg hibernate_min 5) min after the screen goes off, once per screen-off, not while charging; Protected apps, default and bound apps, alarm clocks and apps still in use are skipped (keeper pid $_sp, shared with the screen-off profile)"
     fi
     [ "$_wlh" = 1 ] && st wl_hunt applied "after $(cfg wl_hunt_min 10) min of screen-off (on battery), an app holding a wake lock for that long loses it until the screen turns on; music, calls, protected, default and bound apps never (keeper pid $_sp, checks at most every 10 min while the phone is awake anyway)"
+    [ "$_sns" = 1 ] && st soff_sensors applied "after ${_snm} min of screen-off, user apps that still listen to sensors (step, motion, light...) get no sensor events until the screen turns on; calls, audio, foreground services and Protected apps never (keeper pid $_sp, one look per screen-off period)"
     [ "$_alh" = 1 ] && st alarm_hunt applied "at a screen-off, at most every 6 h: user apps waking the phone $(cfg alarm_hunt_rate 30) times an hour or more go to the rare bucket until you open them; protected and essential apps never (keeper pid $_sp)"
     if [ "$_dra" = 1 ]; then
       _drw="drain of each screen-off period of 30 min or more (not charging) in Recent activity"
@@ -930,6 +981,7 @@ f_soff_prof() {
     [ "$_dxf" = 1 ] && st x_dexopt_auto failed "keeper did not start"
     [ "$_cmp" = 1 ] && st x_compact failed "keeper did not start"
     [ "$_dra" = 1 ] && st drain_alert failed "keeper did not start"
+    [ "$_sns" = 1 ] && st soff_sensors failed "keeper did not start"
     [ "$_hib" = 1 ] && st hibernate failed "keeper did not start"
     [ "$_wlh" = 1 ] && st wl_hunt failed "keeper did not start"
     [ "$_alh" = 1 ] && st alarm_hunt failed "keeper did not start"
