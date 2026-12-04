@@ -53,9 +53,20 @@ var HC = window.HC || (window.HC = {});
       ['Cooler charging stays at your level', 'The charge current no longer jumps above your limit after a bypass or a replug.'],
       ['Battery readings on time', 'The mA reading in the status bar refreshes on time again.']
     ],
-    '2.5.4': [
-      ['Bypass Charging on a hot battery', 'The charging switch is no longer picked while heat already keeps the charging very slow, so the right one stays in use, also after a kernel change.'],
-      ['More languages', 'Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish and Vietnamese: Tools, Language. Automatic follows the language of your phone.']
+    '2.5.5': [
+      ['Bypass Charging, more reliable', 'On Xiaomi phones the bypass also works under 80% through the charging mode for navigation. A switch that slips once on a hot battery is no longer swapped for cutting the charger, also after a reboot.'],
+      ['Ad services off', 'Extended telemetry block also turns off Android\'s ad services (Privacy Sandbox) on Android 13 and newer.'],
+      ['Wi-Fi saves power with the screen off', 'Network standby saving keeps Android\'s Wi-Fi power saving on while the screen is off.'],
+      ['Thumbnails in junk cleaning', 'Clean junk files now also clears gallery thumbnail caches. They are made again when needed.'],
+      ['Less tracing', 'Disable debug and trace props also turns off Skia tracing.'],
+      ['More languages', 'Besides English, the WebUI can be shown in Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish, Vietnamese and Arabic (right to left): Tools, Language. Automatic follows the language of your phone.']
+    ],
+    '2.5.6': [
+      ['Lighter defaults', 'Background apps on little cores and Faster network connections are now off by default. When you turn on Background apps on little cores, it only takes the top of the little cores\' speed. GPU power collapse uses a 64 ms idle timer (a shorter ROM timer is kept) and the stock start level. Values you set yourself are kept.'],
+      ['Fewer SurfaceFlinger debug props', 'Disable debug and trace props and Extra logging props off no longer set SurfaceFlinger, composer or RenderEngine debug props. Adaptive refresh rate and Disable UI blur keep theirs.'],
+      ['Sensors paused for apps', 'New in Screen off: a while after the screen goes off, apps that still listen to sensors get no sensor data until the screen turns on.'],
+      ['Jobs wait for the charger', 'Fewer background jobs can also let flexible jobs wait for charging on Android 14 and newer.'],
+      ['Quieter kernel', 'Reduce leftover kernel logging also stops kernel audit records and dnotify.']
     ]
   };
 })();

@@ -6,7 +6,7 @@
 
   var MODID = 'hypercool';
   var DATA = '/data/adb/hypercool';
-  var CFG_VER = '4';
+  var CFG_VER = '5';
   var ENV = 'export PATH=/system/bin:/system/xbin:/vendor/bin:/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:$PATH; ';
   var HAS_KSU = (typeof window.ksu !== 'undefined' && window.ksu && typeof window.ksu.exec === 'function');
 
@@ -232,7 +232,7 @@
   }
   var F_ICON = {
     cpu_cap: 'cpu', prime_park: 'park', gpu_cap: 'gpu', gpu_idle: 'power', walt_tune: 'gauge', input_boost_off: 'touch',
-    bg_cpuset: 'layers', blur_off: 'blur', charge_cool: 'bolt', cpu_idle: 'moon', soff_prof: 'moon', wifi_keep: 'signal', soff_radio: 'bed', soff_data: 'dataoff', nr_off: 'signal', wl_hunt: 'lock', alarm_hunt: 'clock', drain_alert: 'bell', hibernate: 'moon', bat_hist: 'chart', temp_warn: 'bell', game_mode: 'game', chg_pause: 'power', bus_cap: 'mem', screen_res: 'monitor', f2fs_gc: 'disk', x_dexopt_auto: 'disk', ufs_pm: 'disk',
+    bg_cpuset: 'layers', blur_off: 'blur', charge_cool: 'bolt', cpu_idle: 'moon', soff_prof: 'moon', wifi_keep: 'signal', soff_radio: 'bed', soff_sensors: 'moon', soff_data: 'dataoff', nr_off: 'signal', wl_hunt: 'lock', alarm_hunt: 'clock', drain_alert: 'bell', hibernate: 'moon', bat_hist: 'chart', temp_warn: 'bell', game_mode: 'game', chg_pause: 'power', bus_cap: 'mem', screen_res: 'monitor', f2fs_gc: 'disk', x_dexopt_auto: 'disk', ufs_pm: 'disk',
     vm_tune: 'mem', io_tune: 'pulse', debug_off: 'bug', debug_props: 'term', wakelock_block: 'lock', protect_apps: 'shield',
     app_bucket: 'apps', bg_block: 'ban', app_disable: 'warn', app_freezer: 'snow', doze_aggr: 'bed', devcfg_lock: 'sync', gms_doze: 'gms', scan_off: 'wifioff', loc_throttle: 'pulse',
     net_save: 'signal', standby: 'hour', drain_monitor: 'chart', alarm_quota: 'clock', dozewl_clean: 'apps', fastpair_off: 'signal', ble_soff: 'signal', app_hib: 'moon', low_bat: 'saver', night_saver: 'moon', stats_reduce: 'chart', tracking_off: 'eyeoff', debloat: 'trash', joyose_off: 'game', heat_guard: 'warn',
@@ -265,9 +265,10 @@
   // WebUI's storage; a new version brings its own list)
   var NEW_VER = '2.5.0';
   var NEW_KEYS = ['wl_hunt', 'alarm_hunt', 'low_bat', 'night_saver', 'app_hib', 'drain_monitor', 'alarm_quota',
-    'dozewl_clean', 'fastpair_off', 'ble_soff', 'heat_guard', 'chg_pause'];
+    'dozewl_clean', 'fastpair_off', 'ble_soff', 'heat_guard', 'chg_pause', 'ap_lang', 'soff_sensors', 'x_job_limit', 'x_kquiet'];
   // features changed again later carry their own version (the tag comes back once)
-  var NEW_VER_OF = { chg_pause: '2.5.2' };
+  var NEW_VER_OF = { chg_pause: '2.5.2', ap_lang: '2.5.5', soff_sensors: '2.5.6', x_job_limit: '2.5.6', x_kquiet: '2.5.6' };
+  var NEW_LANGS = ['ar'];
   function newVer(k) { return NEW_VER_OF[k] || NEW_VER; }
   var newSeen = {};
   try { (JSON.parse(localStorage.getItem('hc_new_seen') || '[]') || []).forEach(function (x) { newSeen[x] = 1; }); } catch (e) { newSeen = {}; }
@@ -1007,8 +1008,8 @@
   /* io */
   var ORDER = [
     ['Heat control (kernel)', ['cpu_cap', 'cpu_cap_lock', 'cpu_cap_little', 'cpu_cap_little_lock', 'prime_park', 'gpu_cap', 'gpu_cap_lock', 'bus_cap', 'bus_cap_lock', 'gpu_idle', 'gpu_idle_timer', 'gpu_idle_low', 'gpu_throttle', 'walt_tune', 'walt_hispeed_load',
-      'walt_up_rate', 'walt_sched_boost_off', 'walt_task_util', 'input_boost_off', 'bg_cpuset', 'bg_uclamp', 'bg_daemons', 'bg_sys_uclamp', 'bg_sys_latency', 'blur_off', 'heat_guard', 'heat_guard_temp', 'heat_guard_cpu', 'heat_guard_rr', 'heat_guard_bg', 'heat_guard_dex', 'heat_guard_saver', 'temp_warn', 'temp_warn_temp', 'temp_warn_cause', 'temp_warn_rise', 'game_mode', 'game_mode_fps', 'game_mode_scale', 'game_mode_pkgs', 'charge_cool', 'charge_cool_level', 'chg_pause', 'chg_pause_temp', 'chg_pause_level', 'chg_pause_game', 'chg_pause_game_screen', 'chg_pause_game_pkgs', 'chg_pause_how']],
-    ['Battery drain (kernel)', ['soff_prof', 'soff_cpu', 'soff_gpu', 'soff_boost', 'wifi_keep', 'soff_radio', 'soff_radio_min', 'soff_radio_bt', 'soff_data', 'soff_data_min', 'soff_data_mobile', 'soff_data_nfc', 'nr_off', 'nr_off_soff', 'nr_off_min', 'nr_off_heat', 'drain_alert', 'drain_alert_notify', 'drain_alert_rate', 'drain_cause', 'drain_cause_min', 'wl_hunt', 'wl_hunt_min', 'alarm_hunt', 'alarm_hunt_rate', 'bat_hist', 'cpu_idle', 'ufs_pm', 'vm_tune', 'vm_writeback', 'vm_stat_interval', 'vm_dirty_bg', 'vm_dirty', 'io_tune', 'debug_off',
+      'walt_up_rate', 'walt_sched_boost_off', 'walt_task_util', 'input_boost_off', 'bg_cpuset', 'bg_uclamp', 'bg_daemons', 'bg_sys_uclamp', 'bg_sys_latency', 'bg_rel', 'blur_off', 'heat_guard', 'heat_guard_temp', 'heat_guard_cpu', 'heat_guard_rr', 'heat_guard_bg', 'heat_guard_dex', 'heat_guard_saver', 'temp_warn', 'temp_warn_temp', 'temp_warn_cause', 'temp_warn_rise', 'game_mode', 'game_mode_fps', 'game_mode_scale', 'game_mode_pkgs', 'charge_cool', 'charge_cool_level', 'chg_pause', 'chg_pause_temp', 'chg_pause_level', 'chg_pause_game', 'chg_pause_game_screen', 'chg_pause_game_pkgs', 'chg_pause_how']],
+    ['Battery drain (kernel)', ['soff_prof', 'soff_cpu', 'soff_gpu', 'soff_boost', 'wifi_keep', 'soff_radio', 'soff_radio_min', 'soff_radio_bt', 'soff_data', 'soff_data_min', 'soff_data_mobile', 'soff_data_nfc', 'soff_sensors', 'soff_sensors_min', 'nr_off', 'nr_off_soff', 'nr_off_min', 'nr_off_heat', 'drain_alert', 'drain_alert_notify', 'drain_alert_rate', 'drain_cause', 'drain_cause_min', 'wl_hunt', 'wl_hunt_min', 'alarm_hunt', 'alarm_hunt_rate', 'bat_hist', 'cpu_idle', 'ufs_pm', 'vm_tune', 'vm_writeback', 'vm_stat_interval', 'vm_dirty_bg', 'vm_dirty', 'io_tune', 'debug_off',
       'debug_props', 'wakelock_block', 'wl_list']],
     ['Protected apps', ['protect_apps', 'protect_pkgs', 'app_bucket', 'bg_block', 'bg_block_pkgs', 'bg_block_exact', 'hibernate', 'hibernate_min', 'hibernate_mode', 'app_hib', 'app_disable', 'app_disable_pkgs']],
     ['Battery drain (HyperOS / ROM)', ['app_freezer', 'doze_aggr', 'doze_custom', 'devcfg_lock', 'gms_doze', 'scan_off', 'loc_throttle', 'net_save',
@@ -1019,7 +1020,7 @@
     ['More: RAM', ['x_ram_opt', 'x_ram_level', 'x_multitask', 'x_compact', 'x_zram', 'x_zram_size', 'x_zram_custom', 'x_zram_alg']],
     ['More: Google services', ['x_gms_freeze', 'x_track']],
     ['More: logging', ['x_log_nuke', 'x_diag', 'x_props']],
-    ['More: extra power saving', ['x_kpower', 'x_vm_lite', 'x_eas', 'x_eas_cstate', 'x_job_limit', 'x_rpm']],
+    ['More: extra power saving', ['x_kpower', 'x_vm_lite', 'x_eas', 'x_eas_cstate', 'x_job_limit', 'x_job_flex', 'x_rpm']],
     ['More: storage', ['x_cache_auto', 'x_cache_days', 'x_cache_min', 'x_cache_keep', 'x_cache_keep_pkgs', 'x_cache_notify', 'f2fs_gc', 'f2fs_gc_gb', 'f2fs_gc_trim', 'f2fs_gc_temp', 'f2fs_gc_notify', 'x_dexopt_auto', 'x_dexopt_mode', 'x_dexopt_notify']]
   ];
 
@@ -1123,7 +1124,7 @@
       if (c.doze_aggr === '1') c.doze_aggr = '2';
     }
     // v2.3.3 battery defaults: a value moves only while it still holds the old default,
-    // anything the user chose is kept exactly as it is. cfg_ver 4 or newer is current,
+    // anything the user chose is kept exactly as it is. cfg_ver 4 or newer has these,
     // so a config from a newer build is never migrated backwards.
     var cv = parseInt(c.cfg_ver, 10);
     if (!(cv >= 4)) {
@@ -1138,6 +1139,17 @@
       Object.keys(mv).forEach(function (k) { if (String(c[k]) === mv[k][0]) c[k] = mv[k][1]; });
       if (String(c.rr_active) === '120' && String(c.rr_idle) === '60') { c.rr_active = '0'; c.rr_idle = '0'; }
       c.cfg_ver = '4';
+    }
+    // v2.5.6: Background apps on little cores off by default with little-core based limits, GPU idle 64 ms
+    if (!(parseInt(c.cfg_ver, 10) >= 5)) {
+      // limits become a share of the little cores' top speed; values set by hand keep their old meaning
+      var bu = String(c.bg_uclamp == null ? '' : c.bg_uclamp), bs = String(c.bg_sys_uclamp == null ? '' : c.bg_sys_uclamp);
+      var own = ['', '0', '25'].indexOf(bu) < 0 || ['', '0', '50'].indexOf(bs) < 0;
+      if (own) { if (c.bg_rel == null) c.bg_rel = '0'; }
+      else { if (bu === '25') c.bg_uclamp = '80'; if (bs === '50') c.bg_sys_uclamp = '90'; }
+      var mv5 = { bg_cpuset: ['1', '0'], gpu_idle_timer: ['20', '64'], gpu_idle_low: ['1', '0'], x_net: ['1', '0'] };
+      Object.keys(mv5).forEach(function (k) { if (String(c[k]) === mv5[k][0]) c[k] = mv5[k][1]; });
+      c.cfg_ver = '5';
     }
     return c;
   }
@@ -2402,7 +2414,7 @@
       ' echo "kernel=$(uname -r)"; echo "root=$( [ -x /data/adb/ksud ] && /data/adb/ksud -V; magisk -c 2>/dev/null; [ -x /data/adb/apd ] && echo APatch)";' +
       ' echo "== module"; cat $M/module.prop; for x in disable remove update; do [ -e $M/$x ] && echo "flag: $x"; done; echo "last boot: $(cat $D/last_boot 2>/dev/null)";' +
       ' echo "== status"; cat $D/status.conf;' +
-      ' echo "== keepers"; for k in soff_watch bat_watch heat_watch cache_keeper rr_watch cpu_watch; do p=$(cat $D/$k.pid 2>/dev/null); [ -n "$p" ] && echo "$k pid=$p $( [ -d /proc/$p ] && echo running || echo stopped)"; done; cat $D/soff_watch.state $D/rr_watch.state $D/compact.state $D/soff_radio.save $D/f2fs_gc.state $D/f2fs_gc.meta $D/f2fs_gc.save $D/dexopt_auto.meta $D/dexopt_auto.run $D/boot_tries $D/safe_mode 2>/dev/null; echo "== top battery use"; sh $M/common/topdrain.sh 10 2>&1 | head -n 16; echo "== top battery use, raw dump"; sh $M/common/topdrain.sh raw 2>&1 | head -n 70; echo "== job limit"; dumpsys jobscheduler 2>/dev/null | grep -E "^ *(min_ready_cpu_only_jobs_count|min_ready_non_active_jobs_count|max_cpu_only_job_batch_delay_ms|max_non_active_job_batch_delay_ms|conn_max_connectivity_job_batch_delay_ms)=";' +
+      ' echo "== keepers"; for k in soff_watch bat_watch heat_watch cache_keeper rr_watch cpu_watch; do p=$(cat $D/$k.pid 2>/dev/null); [ -n "$p" ] && echo "$k pid=$p $( [ -d /proc/$p ] && echo running || echo stopped)"; done; cat $D/soff_watch.state $D/rr_watch.state $D/compact.state $D/soff_radio.save $D/soff_sensors.save $D/f2fs_gc.state $D/f2fs_gc.meta $D/f2fs_gc.save $D/dexopt_auto.meta $D/dexopt_auto.run $D/boot_tries $D/safe_mode 2>/dev/null; echo "== top battery use"; sh $M/common/topdrain.sh 10 2>&1 | head -n 16; echo "== top battery use, raw dump"; sh $M/common/topdrain.sh raw 2>&1 | head -n 70; echo "== job limit"; dumpsys jobscheduler 2>/dev/null | grep -E "^ *(min_ready_cpu_only_jobs_count|min_ready_non_active_jobs_count|max_cpu_only_job_batch_delay_ms|max_non_active_job_batch_delay_ms|conn_max_connectivity_job_batch_delay_ms)=";' +
       ' echo "== config"; cat $D/config.conf;' +
       ' echo "== battery"; dumpsys battery 2>/dev/null;' +
       ' echo "== cache keep log"; cat $D/cache_keep.log 2>/dev/null;' +
@@ -2572,12 +2584,13 @@
   $('t-junk').onclick = function () {
     if (!HAS_KSU) return;
     modal('Clean junk files now?',
-      'Deletes crash dumps, ANR traces, tombstones, dropbox entries, WLAN and thermal logs, stale package cache, clears the logcat/dmesg buffers and runs fstrim on /data and /cache. Personal files are not touched.', [
+      'Deletes crash dumps, ANR traces, tombstones, dropbox entries, WLAN and thermal logs, stale package cache, clears the logcat/dmesg buffers and runs fstrim on /data and /cache. Personal files are not touched. Gallery thumbnail caches are cleared too and are made again when needed.', [
       { label: 'Cancel' },
       { label: 'Clean', primary: true, fn: function () {
         var script = [
           'rm -rf /data/anr/* /data/tombstones/* /data/system/dropbox/* /data/system/package_cache/* 2>/dev/null',
           'rm -rf /data/vendor/wlan_logs 2>/dev/null',
+          'for d in /data/media/0/.thumbnails /data/media/0/DCIM/.thumbnails /data/media/0/Pictures/.thumbnails /data/media/0/Movies/.thumbnails; do [ -d "$d" ] && rm -rf "$d"/* 2>/dev/null; done',
           'rm -f /data/vendor/thermal/thermal.dump /data/vendor/thermal/last_thermal.dump /data/vendor/thermal/thermal_history.dump /data/vendor/thermal/thermal_history_last.dump 2>/dev/null',
           'logcat -c >/dev/null 2>&1; dmesg -c >/dev/null 2>&1',
           'fstrim /data >/dev/null 2>&1; fstrim /cache >/dev/null 2>&1',
@@ -2587,7 +2600,7 @@
         exec(script).then(function (r) {
           var ok = /JUNKDONE/.test(r.stdout || '');
           snack(ok ? 'Junk cleaned' : 'Clean finished with errors');
-          kpNote('Junk files cleaned (manual)', ok ? 'crash dumps, ANR traces, old logs removed, fstrim done' : 'finished with errors');
+          kpNote('Junk files cleaned (manual)', ok ? 'crash dumps, ANR traces, old logs and thumbnails removed, fstrim done' : 'finished with errors');
         });
       } }
     ]);
@@ -3525,11 +3538,12 @@
     $('ap-lang-sum').textContent = p === 'auto' ? HC.t('Automatic') + ' (' + langName(HC.lang) + ')' : langName(p);
   }
   function apLangDlg() {
+    var newL = isNew('ap_lang'); seenNew('ap_lang');
     var p = HC.langPref(), rows = [{ code: 'auto', name: HC.t('Automatic'), sub: HC.t('Same as the phone') }].concat(HC.langs);
     var html = rows.map(function (l) {
       var on = l.code === p;
       return '<div class="aprow" data-lang="' + esc(l.code) + '" role="button" tabindex="0" aria-pressed="' + on + '"><div class="l"><b data-noi18n>' + esc(l.name) + '</b>' +
-        (l.sub || (l.en && l.en !== l.name) ? '<span' + (l.sub ? '' : ' data-noi18n') + '>' + esc(l.sub || l.en) + '</span>' : '') + '</div>' + (on ? '<span class="lang-on" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') + '</div>';
+        (l.sub || (l.en && l.en !== l.name) ? '<span' + (l.sub ? '' : ' data-noi18n') + '>' + esc(l.sub || l.en) + '</span>' : '') + '</div>' + (newL && NEW_LANGS.indexOf(l.code) >= 0 ? '<span class="tag t-new">New</span>' : '') + (on ? '<span class="lang-on" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') + '</div>';
     }).join('');
     modal('Language', html, [{ label: 'Close', primary: true }]);
     Array.prototype.forEach.call($('m-body').querySelectorAll('[data-lang]'), function (r) {
@@ -3542,6 +3556,7 @@
     });
   }
   $('ap-lang').onclick = apLangDlg;
+  if (isNew('ap_lang')) { var lm = document.createElement('div'); lm.className = 'meta'; lm.innerHTML = '<span class="tag t-new" id="new-ap_lang">New</span>'; $('ap-lang-sum').after(lm); }
   apLangSum();
   $('ap-blur-sw').onchange = function () { window.HCTheme.set({ b: this.checked ? 1 : 0 }); };
   $('ap-blur-txt').onclick = function () { var s = $('ap-blur-sw'); s.checked = !s.checked; s.onchange(); };

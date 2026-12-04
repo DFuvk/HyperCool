@@ -77,7 +77,7 @@ f_x_kquiet() {
   for _p in /sys/fs/f2fs/*/iostat_enable; do
     [ -e "$_p" ] && wn "$_p" 0
   done
-  fin x_kquiet "EDAC/BPF/ramdump/crash dumper output off"
+  fin x_kquiet "EDAC/BPF/ramdump/crash dumper output off, kernel audit records and dnotify off"
 }
 
 # x_net - faster network connections (TCP), not a battery feature
@@ -337,7 +337,21 @@ f_x_track() {
     set_s x_track global "$_k" 0
   done
   set_s x_track global gms_checkin_timeout_min 120
-  fin x_track "extended GMS/usage telemetry off"
+  # Android 13+: the ad services module (Privacy Sandbox) runs its own jobs for topics, ad measurement,
+  # on-device ad auctions and their logging. Its kill switches stop them; put back (deleted) when off
+  _xa=""
+  if [ "$(getprop ro.build.version.sdk)" -ge 33 ] 2>/dev/null; then
+    for _k in global_kill_switch topics_kill_switch measurement_kill_switch fledge_select_ads_kill_switch \
+              mdd_background_task_kill_switch mdd_logger_kill_switch background_jobs_logging_kill_switch; do
+      set_d x_track adservices "$_k" true
+    done
+    for _k in cobalt_logging_enabled adservice_error_logging_enabled measurement_enable_app_package_name_logging \
+              fledge_app_package_name_logging; do
+      set_d x_track adservices "$_k" false
+    done
+    _xa=", ad services (Privacy Sandbox) off"
+  fi
+  fin x_track "extended GMS/usage telemetry off$_xa"
 }
 
 # ================================================================ MORE: logging
@@ -625,6 +639,7 @@ f_x_job_limit() {
   _jl=$(cfg x_job_limit 0)
   if [ "$_jl" = 0 ]; then
     grep -q '^x_job_limit|' "$HC_ROMBAK" 2>/dev/null && restore_feature x_job_limit
+    rm -f "$HC_DATA/.job_flex"
     st x_job_limit off
     return
   fi
@@ -634,8 +649,21 @@ f_x_job_limit() {
     *) st x_job_limit skipped "unknown level $_jl"; return ;;
   esac
   cnt_reset
+  # Android 14+: jobs that allow it (flexible constraints) wait for charging and a battery that is not
+  # low, within the window the app gave them, so more work runs on the charger. Lives in
+  # JobScheduler memory only: a reboot clears it, and turning the option off resets it.
+  _jf=""
+  if [ "$(cfg x_job_flex 1)" = 1 ] && cmd jobscheduler help </dev/null 2>/dev/null | grep -q enable-flex-policy; then
+    _jfo=$(cmd jobscheduler enable-flex-policy --option charging --option battery-not-low </dev/null 2>&1)
+    case "$_jfo" in *rror*|*nknown*|*nvalid*|*nsupported*|*xception*)
+      _jfo=$(cmd jobscheduler enable-flex-policy --option charging </dev/null 2>&1) ;; esac
+    case "$_jfo" in *rror*|*nknown*|*nvalid*|*nsupported*|*xception*) log "  x_job_limit: flex policy not taken: $_jfo" ;;
+      *) _jf=", flexible jobs wait for charging"; echo 1 > "$HC_DATA/.job_flex" ;; esac
+  elif [ -f "$HC_DATA/.job_flex" ]; then
+    cmd jobscheduler reset-flex-policy </dev/null >/dev/null 2>&1; rm -f "$HC_DATA/.job_flex"
+  fi
   _cur=$(hc_js_read)
-  [ -n "$_cur" ] || { st x_job_limit skipped "this Android does not list the JobScheduler batching settings"; return; }
+  [ -n "$_cur" ] || { if [ -n "$_jf" ]; then fin x_job_limit "flexible jobs wait for charging (this Android does not list the batching settings)"; else st x_job_limit skipped "this Android does not list the JobScheduler batching settings"; fi; return; }
   _want=""
   for _k in $HC_JS_KEYS; do
     echo "$_cur" | grep -q "^$_k=" || continue
@@ -668,15 +696,16 @@ f_x_job_limit() {
   if [ "$_got" -eq 0 ]; then
     restore_feature x_job_limit
     log "  x_job_limit: JobScheduler did not take any value, put back"
-    st x_job_limit skipped "JobScheduler did not take the values (put back to stock)"
+    if [ -n "$_jf" ]; then st x_job_limit partial "flexible jobs wait for charging; the batching values were not taken (put back to stock)"
+    else st x_job_limit skipped "JobScheduler did not take the values (put back to stock)"; fi
     return
   fi
   if [ "$_got" -lt "$_need" ]; then
     log "  x_job_limit: $_got/$_need values took, left unchanged:$_bad"
-    st x_job_limit partial "$_got/$_need JobScheduler settings applied ($_jname); the rest stayed unchanged"
+    st x_job_limit partial "$_got/$_need JobScheduler settings applied ($_jname$_jf); the rest stayed unchanged"
     return
   fi
-  fin x_job_limit "background jobs batched ($_jname)"
+  fin x_job_limit "background jobs batched ($_jname$_jf)"
 }
 
 # x_eas - make sure the Energy Aware Scheduler is on (some ROMs/kernels switch it off)

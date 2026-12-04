@@ -7,11 +7,11 @@ var HC = window.HC || (window.HC = {});
   HC.PRESETS = [
     { n: 'Recommended', v: null },
     { n: 'Max battery', v: { cpu_cap: '88', cpu_cap_little: '80', prime_park: '0', gpu_cap: '1', gpu_idle: '1', walt_tune: '1', input_boost_off: '1',
-        bg_cpuset: '1', bg_uclamp: '25', blur_off: '1', cpu_idle: '1', ufs_pm: '1', vm_tune: '1', io_tune: '1', debug_off: '1',
+        bg_cpuset: '1', bg_uclamp: '80', bg_sys_uclamp: '90', bg_rel: '1', blur_off: '1', cpu_idle: '1', ufs_pm: '1', vm_tune: '1', io_tune: '1', debug_off: '1',
         debug_props: '1', wakelock_block: '1', protect_apps: '1', app_bucket: '1', bg_block: '1', app_freezer: '1', doze_aggr: '3', devcfg_lock: '1', gms_doze: '1',
         scan_off: '1', loc_throttle: '2', net_save: '1', standby: '1', stats_reduce: '1', tracking_off: '1', debloat: '1', joyose_off: '1',
         log_reduce: '1', saver_policy: '2', saver_trigger: '20', saver_dim: '2', smart_px: '1', refresh_rate: '60', anim_scale: '50',
-        x_kquiet: '1', x_net: '1', x_io: '1', x_xiaomi_fw: '1', x_sched: '1', x_ram_opt: '1', x_ram_level: '1', x_gms_freeze: '1', x_track: '1',
+        x_kquiet: '1', x_net: '0', x_io: '1', x_xiaomi_fw: '1', x_sched: '1', x_ram_opt: '1', x_ram_level: '1', x_gms_freeze: '1', x_track: '1',
         x_log_nuke: '1', x_diag: '1', x_props: '1', x_cache_auto: '1', x_cache_min: '0', x_kpower: '1', x_vm_lite: '1', x_eas: '1', soff_prof: '1', x_balanced: '1', x_kcommon: '1',
         soff_radio: '1', x_job_limit: '1', f2fs_gc: '1', x_dexopt_auto: '1', x_rpm: '1',
         bus_cap: '75', screen_res: '90', game_mode: '1', game_mode_fps: '60', game_mode_scale: '80', temp_warn: '1', x_eas_cstate: '1',

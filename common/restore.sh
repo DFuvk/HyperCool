@@ -249,6 +249,13 @@ _hc_soff_lib() {
 
 # Restore CPU/GPU/boost values saved by the screen-off keeper; keep records that still fail.
 _hc_soff() {
+  # sensors paused for apps (soff_sensors; the keeper puts them back at screen-on, this is for a killed keeper)
+  if [ -s "$HC_DATA/soff_sensors.save" ]; then
+    while read -r _sp; do
+      [ -n "$_sp" ] && cmd sensorservice reset-uid-state "$_sp" </dev/null >/dev/null 2>&1
+    done < "$HC_DATA/soff_sensors.save"
+    : > "$HC_DATA/soff_sensors.save"
+  fi
   # wake locks the wake lock hunter took (it gives them back at screen-on; this is for a killed keeper)
   if [ -s "$HC_DATA/wlh.save" ]; then
     # shellcheck source=/dev/null

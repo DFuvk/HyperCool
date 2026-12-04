@@ -11,18 +11,19 @@
 hc_migrate_config() {
   _f=$1
   [ -f "$_f" ] || return 0
-  # config version: 4 or newer is already current, so an update never migrates twice
+  # config version: 5 or newer is already current, so an update never migrates twice
   # and a downgrade of a newer module does not rewrite the config backwards
   _cv=$(sed -n 's/^cfg_ver=//p' "$_f" | tail -n 1 | tr -d '\r')
   case "$_cv" in
-    ''|*[!0-9]*) ;;
-    *) [ "$_cv" -ge 4 ] && return 1 ;;
+    ''|*[!0-9]*) _cv=0 ;;
+    *) [ "$_cv" -ge 5 ] && return 1 ;;
   esac
   _hc_mv() { # <key> <old default> <new default>
     _cur=$(sed -n "s/^$1=//p" "$_f" | tail -n 1 | tr -d '\r')
     [ "$_cur" = "$2" ] && sed -i "s/^$1=.*/$1=$3/" "$_f"
     return 0
   }
+  if [ "$_cv" -lt 4 ]; then
   # v2.3.3 battery inputs
   _hc_mv cpu_cap 95 88
   _hc_mv gpu_idle_timer 64 20
@@ -42,12 +43,32 @@ hc_migrate_config() {
   if [ "$_ra" = 120 ] && [ "$_ri" = 60 ]; then
     sed -i -e 's/^rr_active=.*/rr_active=0/' -e 's/^rr_idle=.*/rr_idle=0/' "$_f"
   fi
+  fi
+  # v2.5.6: Background apps on little cores off by default; its limits become a share of the little
+  # cores' top speed (80% / 90%). Values set by hand keep their old meaning (bg_rel=0).
+  # GPU idle timer 64 ms (only shortens the ROM timer) and the stock start level after idle.
+  _hc_mv bg_cpuset 1 0
+  _bu=$(sed -n 's/^bg_uclamp=//p' "$_f" | tail -n 1 | tr -d '\r')
+  _bs=$(sed -n 's/^bg_sys_uclamp=//p' "$_f" | tail -n 1 | tr -d '\r')
+  case "$_bu" in ''|0|25) ;; *) _own=1 ;; esac
+  case "$_bs" in ''|0|50) ;; *) _own=1 ;; esac
+  if [ "${_own:-0}" = 1 ]; then
+    grep -q '^bg_rel=' "$_f" || { [ -s "$_f" ] && [ -n "$(tail -c1 "$_f")" ] && echo >> "$_f"; echo 'bg_rel=0' >> "$_f"; }
+  else
+    _hc_mv bg_uclamp 25 80
+    _hc_mv bg_sys_uclamp 50 90
+  fi
+  _own=0
+  _hc_mv gpu_idle_timer 20 64
+  _hc_mv gpu_idle_low 1 0
+  # Faster network connections is tuned for speed, not battery: off by default
+  _hc_mv x_net 1 0
   # never append to a last line without a newline: cfg_ver would join that value
   [ -s "$_f" ] && [ -n "$(tail -c1 "$_f")" ] && echo >> "$_f"
   if grep -q '^cfg_ver=' "$_f"; then
-    sed -i 's/^cfg_ver=.*/cfg_ver=4/' "$_f"
+    sed -i 's/^cfg_ver=.*/cfg_ver=5/' "$_f"
   else
-    echo 'cfg_ver=4' >> "$_f"
+    echo 'cfg_ver=5' >> "$_f"
   fi
   return 0
 }

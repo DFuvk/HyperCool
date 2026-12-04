@@ -18,3 +18,7 @@
 /proc/sys/kernel/hung_task_timeout_secs|0
 # console stays suspended during suspend: faster suspend / resume
 /sys/module/printk/parameters/console_suspend|Y
+# kernel audit records (SELinux AVC messages): SELinux keeps enforcing, only the logging stops
+/proc/sys/kernel/audit_enabled|0
+# dnotify (old directory notification, Android uses inotify): no per-change event work
+/proc/sys/fs/dir-notify-enable|0

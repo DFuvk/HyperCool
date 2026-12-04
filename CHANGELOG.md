@@ -1,6 +1,36 @@
 # Changelog
 
-> Current build: **v2.5.4 (254)**.
+> Current build: **v2.5.6 (256)**.
+
+## v2.5.6 (256)
+
+- Changed: Background apps on little cores and Faster network connections are off by default. Turning Background apps on little cores on now takes only the top of the little cores' speed (background apps 80%, Android's own background work 90%, as a share of the little cores' top speed), so background work still finishes quickly. Values you set yourself are kept.
+- Changed: GPU power collapse uses a 64 ms idle timer (a ROM that already uses a shorter one keeps it) and the stock start level after idle.
+- Changed: Disable debug and trace props and Extra logging props off no longer set SurfaceFlinger, composer or RenderEngine debug props. Adaptive refresh rate and Disable UI blur keep theirs.
+- New: Screen off, Sensors paused for apps — a while after the screen goes off, apps that still listen to sensors get no sensor data until the screen turns on. Skipped during a call, for apps playing audio, running a foreground service or in Protected apps.
+- New: Fewer background jobs can also let flexible jobs wait for charging and a battery that is not low on Android 14 and newer.
+- Changed: Reduce leftover kernel logging also stops kernel audit records and dnotify.
+- Changed: The config moves to `cfg_ver=5`; existing values are migrated once, and anything set by hand keeps its old meaning.
+
+## v2.5.5 (255)
+
+- Fixed: Bypass Charging on a hot battery keeps the switch it already has instead of swapping it for the charger input cut, also after a reboot. An Auto input cut is kept for that boot only; after a reboot the bypass switches are tried again.
+- Fixed: Xiaomi `smart_chg` (charging while navigating) now holds under 80% too: when the firmware drops the write-only switch and charging comes back, the normal value is written and then the paused value again.
+- Fixed: A previously measured `mtbf_current` value is checked first on a hot battery, where the ROM may hold the current under what the 600 / 1200 mA steps need.
+- Fixed: In Auto, the bypass switches get a new try every 30 minutes in the same boot instead of waiting for a reboot; the charger input cut stays the last resort.
+- Fixed: Cooler charging's level is written back as soon as a bypass ends and watched for a minute, so a thermal level the firmware drops does not leave the charge current loose.
+- Fixed: Keeper status names the switch actually in use while the charging is paused.
+- Changed: While a game from the Bypass Charging list is in front and the charger is connected, the keeper looks every few seconds (the shorter of the 20 s and 5 s steps), so the bypass starts soon after the game opens. The Cooler charging level watch uses that step too.
+- New: Recent activity notes when a charging pause ended because the charger was unplugged or went offline, with the switch that was in use.
+- Fixed: A bypass switch that makes the charger go offline for a moment and come back within 15 s is treated as a renegotiation, not an unplug. If the same switch does it twice in a boot, it is dropped and another switch is used, with a line in Recent activity.
+- Fixed: An `mtbf_current` value that ran into the limit (1 or less, 3000 or more) is not kept as the next pause's hold value.
+- Changed: While waiting for the charger to come back after a pause, the keeper checks every few seconds.
+- Fixed: Xiaomi `smart_chg` is tried before `night_charging`; a remembered `night_charging` is not used while `smart_chg` is present and has not failed twice on the phone (`night_charging` can make the charger drop off and renegotiate). After two failed checks, `night_charging` is used again.
+- New: Arabic (العربية) with a right-to-left layout; the Language list marks it New. Automatic follows the phone's language.
+- New: Extended telemetry block turns off Android's ad services (Privacy Sandbox: topics, ad measurement, on-device ad auctions and their logging) on Android 13 and newer.
+- Changed: Network standby saving also keeps Android's Wi-Fi power saving on while the screen is off (`wifi_suspend_optimizations_enabled`).
+- New: Clean junk files clears gallery thumbnail caches (`.thumbnails`), which are made again when needed.
+- Changed: Disable debug and trace props also turns off Skia tracing.
 
 ## v2.5.4 (254)
 

@@ -43,5 +43,11 @@
   "code": "vi",
   "name": "Tiếng Việt",
   "en": "Vietnamese"
+ },
+ {
+  "code": "ar",
+  "name": "العربية",
+  "en": "Arabic",
+  "dir": "rtl"
  }
 ]

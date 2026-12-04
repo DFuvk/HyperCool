@@ -3,13 +3,6 @@
 # Excluded on purpose: ro.debuggable, persist.ims.disabled, ro.logd.size,
 # dalvik.vm.verify-bytecode, bluetooth/video encoder flags, and props HyperCool
 # already sets in debug_props.
-debug.hwc_dump_en=0
-debug.sf.ddms=0
-debug.sf.recomputecrop=0
-debug.sf.showupdates=0
-debug.sf.showcpu=0
-debug.sf.showbackground=0
-debug.sf.showfps=0
 debug.enable.gamed=0
 debug.enable.wl_log=0
 debugtool.anrhistory=0
@@ -41,8 +34,6 @@ ro.kernel.android.checkjni=0
 dalvik.vm.checkjni=false
 config.disable_rtt=true
 db.log.slow_query_threshold=-1
-ro.sf.battery_log=0
-ro.sf.battery.log.enabled=0
 av.debug.disable.pers.cache=true
 log.resolves=0
 log.pm4=0
@@ -78,7 +69,5 @@ ro.lmk.log_stats=false
 dalvik.vm.check-dex-sum=false
 dalvik.vm.minidebuginfo=false
 dalvik.vm.dex2oat-minidebuginfo=false
-# SurfaceFlinger keeps recording every transaction into a trace buffer (Android 13+); read when it starts
-debug.sf.enable_transaction_tracing=false
 # lmkd stops sending a statsd report for every app it kills
 persist.sys.lmk.reportkills=false

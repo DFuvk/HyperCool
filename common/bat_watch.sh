@@ -57,6 +57,8 @@ reg_load() {
 GAMEF=$HC_DATA/batp.games
 CSV=$HC_DATA/bat_hist.csv
 STEP=${HC_BSTEP:-20}; ISTEP=${HC_BSTEP_IDLE:-60}; LSTEP=${HC_BSTEP_LIM:-5}; HSTEP=${HC_BHIST:-300}
+# the faster of the two while a game is running and charging (5 s on a phone)
+GSTEP=$(awk -v a="$STEP" -v b="$LSTEP" 'BEGIN { print (a < b) ? a : b }' 2>/dev/null); [ -n "$GSTEP" ] || GSTEP=$LSTEP
 VER=${HC_BVER:-6}; MINP=${HC_BMIN:-120}; LOW=15
 [ -f "$MODDIR/common/klog.sh" ] && . "$MODDIR/common/klog.sh" || { klog() { :; }; kstop() { :; }; }
 # Battery Saver owners and the low-battery changes (common/saver.sh)
@@ -78,8 +80,8 @@ bypass|$HC_SYS/class/qcom-battery/battery_charging_enabled|1|0
 bypass|$HC_SYS/devices/platform/charger/bypass_charger|0|1
 bypass|$BP/mtk_battery_cmd/current_cmd|0 0|0 1
 bypass|$HC_SYS/class/qcom-battery/charging_enabled|1|0
-bypass|$HC_SYS/class/qcom-battery/night_charging|0|1
 bypass|$HC_SYS/class/qcom-battery/smart_chg|2|3
+bypass|$HC_SYS/class/qcom-battery/night_charging|0|1
 bypass|$PS/battery/charge_enabled|1|0
 bypass|$PS/battery/charge_disable|0|1
 bypass|$PS/battery_ext/smart_charging_interruption|0|1
@@ -289,6 +291,9 @@ cc_tick() {
 CUTLIKE=" "
 PMISS=0
 GLOW=0
+CCF=0
+OFFT=0; OFFN=""; OFFC=0
+CUTT=$(date +%s)
 PLOGGED=""; CUTWAIT=0; HT=0; HTS=0; HLV=0; HG=0; GNAME=""; NGAME=0
 # candidates in the order to try: the switch that worked before first. $1 = 1: no input cut
 cands() {
@@ -297,6 +302,7 @@ cands() {
   [ "$HOW" = auto ] && [ "$(cut -d'|' -f1 "$KF" 2>/dev/null)" = cut ] && _k=""
   # nor a remembered current regulation while a bypass switch added later was never tried
   sc_new && [ "$(cut -d'|' -f1 "$KF" 2>/dev/null)" = reg ] && _k=""
+  sc_first && [ "$_k" = "$NCN" ] && _k=""
   { [ -n "$_k" ] && echo "$NODES" | grep -F "|$_k|"; echo "$NODES"; } | awk -F'|' -v h="$HOW" -v nc="${1:-0}" '
     !s[$2]++ && (h == "auto" || (h == "bypass" && $1 != "cut") || h == $1 || (h == "limit" && $1 == "reg")) && !(nc == 1 && $1 == "cut") { print }'
 }
@@ -327,6 +333,16 @@ reg_try() {
   # 0 = no limit, the driver's own value. Anything else here was left by another tool or an older
   # keeper: never taken as the normal value, or the charging would stay limited after the pause
   _ro=0
+  # measured before (batp.reg, same sign and unit): that value is checked first. A hot battery can have
+  # the ROM hold the current under what 600 / 1200 need, and then nothing can be measured again
+  _sv=$(cut -d'|' -f1 "$REGF" 2>/dev/null); _sm=$(cut -d'|' -f2 "$REGF" 2>/dev/null)
+  case "$_sv$_sm" in ''|*[!0-9]*) ;; *)
+    if [ "$_sm" -ge 50 ] && [ "$(cut -d'|' -f3 "$REGF")" = "$RSG" ] && [ "$(cut -d'|' -f4 "$REGF")" = "$RCU" ]; then
+      echo "$MTB|$_ro|$_sv|reg" > "$SAVE"
+      _ra=$(reg_avg 6 "$_sv") || _ra=999
+      if [ "${_ra#-}" -le 150 ] && [ "$(bstatus)" != Discharging ]; then echo "$_ro|$_sv|$_sm"; return 0; fi
+    fi ;;
+  esac
   echo "$MTB|$_ro|600|reg" > "$SAVE"
   _r1=$(reg_avg 8 600) && _r2=$(reg_avg 8 1200) || { wr "$MTB" "$_ro"; rm -f "$SAVE"; return 1; }
   _rm=$(( (_r2 - _r1) * 1000 / 600 ))
@@ -366,6 +382,14 @@ gate() {
 # remembers mtbf_current tries it once at the next full check (batp.sc marks it as tried)
 SCN=$HC_SYS/class/qcom-battery/smart_chg; SCF=$HC_DATA/batp.sc
 sc_new() { [ -e "$SCN" ] && [ ! -f "$SCF" ] && [ "$HOW" != cut ]; }
+# smart_chg goes ahead of night_charging at every level (night_charging can make the charger drop off and
+# renegotiate): a remembered night_charging is not used while smart_chg is there and has not failed its
+# check on this phone twice (batp.scbad counts); where smart_chg does not hold, night_charging is used
+SCB=$HC_DATA/batp.scbad
+sc_first() { [ -e "$SCN" ] && [ "$(cat "$SCB" 2>/dev/null)" != 2 ] && [ "$HOW" != cut ] && case "$BAD" in *" $SCN "*) false ;; *) true ;; esac; }
+bootid() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
+# a switch other than the input cut is there on this phone
+alt_sw() { for _an in $(cands 0 | awk -F'|' '$1 != "cut" { print $2 }'); do [ -e "$_an" ] && return 0; done; return 1; }
 # KANY=1: a switch found on another kernel release is taken too (no check possible now)
 known() {
   case "$(cut -d'|' -f3-5 "$KF" 2>/dev/null)" in "ok|$HOW|2"|"ok|$HOW|3") ;; *) return 1 ;; esac
@@ -374,7 +398,15 @@ known() {
   # Auto: an input cut found by an older check (format 2) may come from a check made while the ROM had
   # already cut the current down (hot battery): checked once more
   [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ "$(cut -d'|' -f5 "$KF")" != 3 ] && return 1
+  # Auto: the input cut is the last resort. Picked because the other switches failed once (heat, the
+  # firmware busy), it is kept for that boot only; after a reboot the others are tried again
+  # (also when the current is too low to check: the ROM holds it near 0 anyway, the check waits)
+  [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ "$(cat "$KF.boot" 2>/dev/null)" != "$(bootid)" ] && alt_sw && return 1
+  # and in the same boot the other switches get a new try every 30 minutes (what failed may have been
+  # the heat or a busy firmware): the input cut stays the very last resort
+  if [ "$HOW" = auto ] && [ "$_rk" = cut ] && [ $(( $(date +%s) - CUTT )) -ge 1800 ] && alt_sw; then BAD=" "; return 1; fi
   [ "${KANY:-0}" = 1 ] || { [ "$_rk" = reg ] && sc_new && return 1; }
+  [ "${KANY:-0}" = 1 ] || { [ "$_rn" = "$NCN" ] && sc_first && return 1; }
   [ -n "$_rn" ] && [ -e "$_rn" ] || return 1
   case "$BAD" in *" $_rn "*) return 1 ;; esac
   return 0
@@ -478,7 +510,7 @@ pause_on() {
     # the battery still charges: this switch does nothing on this phone
     wr "$_n" "$_nv"; rm -f "$SAVE"; echo "bad|$_n"
   done)
-  for _b in $(echo "$_tmp" | sed -n 's/^bad|//p'); do BAD="$BAD$_b "; done
+  for _b in $(echo "$_tmp" | sed -n 's/^bad|//p'); do BAD="$BAD$_b "; [ "$_b" = "$SCN" ] && { [ -f "$SCB" ] && echo 2 > "$SCB" || echo 1 > "$SCB"; }; done
   for _b in $(echo "$_tmp" | sed -n 's/^cutlike|\([^|]*\)|.*/\1/p'); do CUTLIKE="$CUTLIKE$_b "; done
   _ok=$(echo "$_tmp" | grep '^ok|' | head -n 1)
   # no real bypass and no input cut here: Auto, outside a game, takes such a switch as the cut
@@ -500,6 +532,7 @@ pause_on() {
   PNORM=$(echo "$_ok" | cut -d'|' -f4); PVAL=$(echo "$_ok" | cut -d'|' -f5)
   echo "$PNODE|$PNORM|$PVAL|$PKIND" > "$SAVE"
   echo "$PKIND|$PNODE|ok|$HOW|3|$(uname -r 2>/dev/null)" > "$KF"; PKF=$KF
+  if [ "$PKIND" = cut ]; then bootid > "$KF.boot"; CUTT=$(date +%s); else rm -f "$KF.boot"; fi
   [ "$PKIND" = reg ] && { RA=0; reg_load; }
   PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1)); PMISS=0
   return 0
@@ -508,13 +541,20 @@ pause_off() {
   [ "$PAUSED" = 1 ] || return 0
   _pn=$PNORM
   # the value that held 0 mA is the start of the next pause
-  [ "$PKIND" = reg ] && { echo "$PVAL|$RM|$RSG|$RCU" > "$REGF"; _pn=0; }
+  # (not a value at the end of the range: that was a correction running into the limit, not a hold)
+  if [ "$PKIND" = reg ]; then
+    [ "$PVAL" -gt 1 ] 2>/dev/null && [ "$PVAL" -lt 3000 ] && echo "$PVAL|$RM|$RSG|$RCU" > "$REGF"
+    _pn=0
+  fi
   # back to Cooler charging's level, not to a looser one read when the pause began
   [ "$PNODE" = "$CCN" ] && [ -n "$CCL" ] && case "$_pn" in ''|*[!0-9]*) ;; *) [ "$_pn" -lt "$CCL" ] && _pn=$CCL ;; esac
   wr "$PNODE" "$_pn"
   took "$PNODE" "$_pn" || wr "$PNODE" "$_pn"
   rm -f "$SAVE"
   PAUSED=0
+  # the firmware can drop the thermal level when a mode ends: Cooler charging's level at once, then
+  # looked at every few seconds for a minute
+  CCF=$(date +%s); cc_tick
 }
 short() { echo "${1#"$HC_SYS"/class/}" | sed "s#^$BP/##"; }
 how_txt() {
@@ -536,18 +576,38 @@ pause_tick() {
   if [ -n "$_sw" ]; then
     HT=0; HLV=0; HG=0
     if [ "$PAUSED" = 1 ]; then
-      _pk=$PKIND; _pw=$PWHY; _ps=$PSINCE
+      _pk=$PKIND; _pw=$PWHY; _ps=$PSINCE; _pnd=$PNODE
       pause_off
       case "$_sw" in
         low) klog battery "Charging resumed" "battery at ${_l}%, under ${LOW}%" ;;
         calib) klog battery "Charging resumed" "a battery or charger calibration started" ;;
         # a cut charger input can look unplugged: wait 5 min before the next pause
         unplug) [ "$_pk" = cut ] && CUTWAIT=$((_now + 300))
-                [ "$_pw" = game ] && klog battery "Bypass ended" "charger unplugged after $(dur "$_ps")" ;;
+                if [ "$_pw" = game ]; then klog battery "Bypass ended" "charger unplugged after $(dur "$_ps")"
+                # a bypass switch that makes the charger look unplugged shows here (or the cable came out)
+                elif [ "$_pk" != cut ]; then klog battery "Charging pause ended" "the charger was unplugged or went offline after $(dur "$_ps") ($(short "$_pnd"))"; fi
+                [ "$_pk" != cut ] && { OFFT=$_now; OFFN=$_pnd; } ;;
       esac
     fi
     [ "$_sw" = unplug ] && PLOGGED=""
+    # unplugged for longer than a renegotiation: you took the cable out
+    [ "$OFFT" -gt 0 ] && [ $((_now - OFFT)) -gt 15 ] && OFFT=0
     return 0
+  fi
+  # the charger came back within 15 s of going offline during a pause: that is the switch dropping the
+  # charger (renegotiation), not you unplugging it. The second time this boot it is not used any more
+  # (a switch that keeps the charger online is looked for); the input cut stays the last resort
+  if [ "$OFFT" -gt 0 ]; then
+    if [ $((_now - OFFT)) -le 15 ]; then
+      OFFC=$((OFFC + 1))
+      if [ "$OFFC" -ge 2 ]; then
+        BAD="$BAD$OFFN "; OFFC=0
+        [ "$(cut -d'|' -f2 "$NODEF" 2>/dev/null)" = "$OFFN" ] && rm -f "$NODEF"
+        [ "$(cut -d'|' -f2 "$NODEL" 2>/dev/null)" = "$OFFN" ] && rm -f "$NODEL"
+        klog battery "Charging switch checked again" "$(short "$OFFN") made the charger go offline twice, another switch is used"
+      fi
+    fi
+    OFFT=0
   fi
   # what holds the pause: temperature (until 3 C cooler, 2 min at least), level (until 3% lower), game
   if [ "$PT" -gt 0 ] && [ -n "$_t" ]; then
@@ -575,6 +635,11 @@ pause_tick() {
         reg_tick
         # 300 mA or more off 0 for 6 looks in a row: it no longer holds
         if [ $((_now - PSINCE)) -lt 30 ] || [ "${RA#-}" -lt 300 ]; then PMISS=0; else PMISS=$((PMISS + 1)); fi
+      elif wo "$PNODE"; then
+        # nothing to read back: when the charging comes back it is switched off and on again (the
+        # firmware can drop the mode on its own, writing the same value again is then ignored)
+        # (once, at the first look that sees it charging: the firmware needs a few seconds to take it)
+        if [ "$PMISS" = 0 ] && [ $((_now - PSINCE)) -ge 10 ] && ! no_charge; then wr "$PNODE" "$PNORM"; sleep 1; wr "$PNODE" "$PVAL"; CCF=$_now; cc_tick; fi
       else
         took "$PNODE" "$PVAL" || wr "$PNODE" "$PVAL"
       fi
@@ -880,7 +945,8 @@ note() {
     printf 'temp=%s level=%s' "${_t:-?}" "${_l:-?}"
     [ "$PAUSE" = 1 ] && printf ' pause=%s%s pauses=%s' "$([ "$PAUSED" = 1 ] && echo on || echo off)" \
       "$([ "$POK" = 0 ] && echo ",unavailable")" "$NPAUSE"
-    [ "$PAUSE" = 1 ] && [ -s "$NODEF" ] && printf ' switch=%s' "$(short "$(cut -d'|' -f2 "$NODEF")")"
+    if [ "$PAUSED" = 1 ]; then printf ' switch=%s' "$(short "$PNODE")"
+    elif [ "$PAUSE" = 1 ] && [ -s "$NODEF" ]; then printf ' switch=%s' "$(short "$(cut -d'|' -f2 "$NODEF")")"; fi
     [ "$PAUSE" = 1 ] && [ "$GAME" = 1 ] && printf ' gaming=%s game_bypasses=%s' "$([ "$PAUSED" = 1 ] && [ "$PWHY" = game ] && echo on || echo off)" "$NGAME"
     [ "$WARN" = 1 ] && printf ' warnings=%s' "$NWARN"
     [ "$HIST" = 1 ] && printf ' samples=%s' "$HN"
@@ -942,5 +1008,11 @@ while :; do
   ns_tick
   note
   if [ "$PAUSED" = 1 ] && { [ "$PKIND" = limit ] || [ "$PKIND" = reg ]; }; then sleep "$LSTEP"
+  elif [ "$OFFT" -gt 0 ] && [ $(( $(date +%s) - OFFT )) -lt 30 ]; then sleep "$GSTEP"
+  elif [ -n "$CCL" ] && [ $(( $(date +%s) - CCF )) -lt 60 ] && plugged; then sleep "$GSTEP"
+  # a game from the list is running while charging: looked at every few seconds, so the bypass starts
+  # soon after the game comes to the front (only pidof and a few reads; only while plugged in)
+  # shellcheck disable=SC2086
+  elif [ "$GAME" = 1 ] && [ "$PAUSED" = 0 ] && plugged && [ -n "$(pidof $GL 2>/dev/null)" ]; then sleep "$GSTEP"
   elif plugged || [ "$PAUSED" = 1 ]; then sleep "$STEP"; else sleep "$ISTEP"; fi
 done

@@ -1,7 +1,7 @@
 <h1 align="center">HyperCool - Heat & Battery Fix</h1>
 
 <p align="center">
-  <img src="docs/hypercool-poster.jpg" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
+  <img src="docs/hypercool-poster.png" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
 </p>
 
 <p align="center">
@@ -45,6 +45,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 **Screen off**
 - Adaptive screen-off profile, deep CPU sleep, UFS power saving
 - Keep Wi-Fi on; Location / Bluetooth, mobile data / NFC and 5G off after a few minutes (back at screen-on)
+- Sensors paused for apps during screen-off
 - Hibernate background apps a few minutes after screen-off (protected, default and in-use apps skipped)
 - Wake lock hunter and alarm hunter
 - F2FS cleanup and app optimization once a week
@@ -66,12 +67,14 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 - Scheduler, I/O and kernel tuning, balanced system defaults, MiGT / Metis / perfmgr off
 - RAM optimizer, multitasking profile, ZRAM size and compression
 - Faster network connections (TCP / BBR, for speed rather than battery)
+- Flexible jobs wait for charging (Android 14+)
 - Auto app cache clean, fewer background jobs, compact background apps when RAM is low
 
 **Home**
 - Quick presets: Recommended, Max battery, Cool gaming, Custom
 - Recent activity, keeper status, search
 - Battery check, battery history, idle drain, top battery use, wake sources, CPU use now, battery calibration
+- WebUI in English, Indonesian, Simplified Chinese, Russian, French, Spanish, Polish, Turkish, Vietnamese and Arabic
 - Bug report in one tap
 
 ## Screenshots
@@ -137,7 +140,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 ## Support
 
 > [!NOTE]
-> If HyperCool is useful to you, consider supporting development:
+> If HyperCool is useful to you, Donations help keep updates coming:
 >
 > <a href="https://ko-fi.com/yudharn"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 
