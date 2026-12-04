@@ -140,7 +140,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 ## Support
 
 > [!NOTE]
-> If HyperCool is useful to you, consider supporting development:
+> If HyperCool is useful to you, Donations help keep updates coming:
 >
 > <a href="https://ko-fi.com/yudharn"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 
