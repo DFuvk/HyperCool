@@ -91,7 +91,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
     </td>
     <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/heat-charging.jpg" alt="Heat and charging" width="200" /><br />
-      <b>Heat and charging</b>
+      <b>Charging</b>
     </td>
     <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/cpu-gpu.jpg" alt="CPU and GPU limits" width="200" /><br />
@@ -105,7 +105,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
     </td>
     <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/storage-cache.jpg" alt="Storage and app cache" width="200" /><br />
-      <b>Storage and app cache</b>
+      <b>Storage</b>
     </td>
     <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/app-cache.jpg" alt="App cache and optimize apps" width="200" /><br />
