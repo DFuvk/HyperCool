@@ -1,7 +1,7 @@
 <h1 align="center">HyperCool - Heat & Battery Fix</h1>
 
 <p align="center">
-  <img src="docs/hypercool-poster.jpg" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
+  <img src="docs/hypercool-poster.png" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
 </p>
 
 <p align="center">
