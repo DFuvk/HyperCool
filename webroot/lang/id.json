@@ -169,7 +169,7 @@
   "Lighter kernel touch boost": "Touch boost kernel lebih ringan",
   "Each touch boosts the CPU for a shorter time and no longer pushes apps to the big cores.": "Tiap sentuhan menaikkan CPU lebih singkat dan tidak lagi mendorong app ke core besar.",
   "Light keeps the touch boost but cuts it to 40 ms at most (a shorter ROM value stays) and turns off the big-core push on input, so scrolling and the camera shutter stay quick. Off removes the boost completely and can make the UI and the shutter lag. On MediaTek only Off changes anything.": "Ringan: touch boost tetap ada tapi dipotong maksimal 40 ms (nilai ROM yang lebih pendek tetap) dan dorongan ke core besar saat input dimatikan, jadi scroll dan shutter kamera tetap cepat. Mati: boost dihapus total dan bisa membuat UI dan shutter lag. Di MediaTek hanya Mati yang mengubah sesuatu.",
-  "Touch boost": "",
+  "Touch boost": "Boost sentuh",
   "Light (recommended)": "Ringan (disarankan)",
   "Off (can lag)": "Mati (bisa lag)",
   "Background apps on little cores": "Aplikasi latar di little core",
