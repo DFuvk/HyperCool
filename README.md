@@ -1,7 +1,7 @@
 <h1 align="center">HyperCool - Heat & Battery Fix</h1>
 
 <p align="center">
-  <img src="docs/hypercool-poster.png" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
+  <img src="docs/hypercool-poster.jpg" alt="HyperCool: a cooler phone, a longer battery, one clean WebUI" />
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 
 **CPU and GPU**
 - Big / little core, GPU and memory bus caps (with lock), GPU power collapse
-- Calmer CPU governor (WALT / schedutil), touch boost off, background apps on little cores, prime core parking (Qualcomm)
+- Calmer CPU governor (WALT / schedutil), lighter touch boost, background apps on little cores, prime core parking (Qualcomm)
 - CPU keeper puts the caps back when the ROM undoes them
 
 **Screen off**
@@ -81,37 +81,37 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 
 <table align="center">
   <tr>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/home.jpg" alt="Home" width="200" /><br />
       <b>Home</b>
     </td>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/quick-presets.jpg" alt="Quick presets" width="200" /><br />
       <b>Quick presets</b>
     </td>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/heat-charging.jpg" alt="Heat and charging" width="200" /><br />
-      <b>Heat and charging</b>
+      <b>Charging</b>
     </td>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/cpu-gpu.jpg" alt="CPU and GPU limits" width="200" /><br />
       <b>CPU and GPU</b>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/battery-health.jpg" alt="Battery health" width="200" /><br />
       <b>Battery health</b>
     </td>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/storage-cache.jpg" alt="Storage and app cache" width="200" /><br />
-      <b>Storage and app cache</b>
+      <b>Storage</b>
     </td>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/app-cache.jpg" alt="App cache and optimize apps" width="200" /><br />
       <b>App cache</b>
     </td>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="25%">
       <img src="docs/screenshots/v2.5.0/apps.jpg" alt="Protected and blocked apps" width="200" /><br />
       <b>Apps</b>
     </td>

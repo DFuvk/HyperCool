@@ -224,6 +224,15 @@ _hc_saver() {
   return 0
 }
 
+# JobScheduler flex policy (x_job_limit + x_job_flex) lives in JobScheduler memory, not in rom.bak,
+# so a Revert / module disable / uninstall has to reset it while its marker is there
+_hc_flex() {
+  [ -f "$HC_DATA/.job_flex" ] || return 0
+  cmd jobscheduler reset-flex-policy </dev/null >/dev/null 2>&1
+  rm -f "$HC_DATA/.job_flex"
+  return 0
+}
+
 # 5G switched off by the screen-off keeper or Heat guard that did not stop cleanly
 _hc_nr() {
   [ -s "$HC_DATA/nr.save" ] || return 0
@@ -474,6 +483,8 @@ hc_batp_release() {
     # the mtbf current regulation: 0 (no limit) is always the normal value
     [ "$_brk" = reg ] && _brb=0
     chmod u+w "$_brn" 2>/dev/null
+    # Xiaomi smart_chg lets go reliably with 2, then 0 about 3 s later
+    case "$_brn" in */qcom-battery/smart_chg) { echo 2 > "$_brn"; } 2>/dev/null; sleep 3; _brb=0 ;; esac
     { echo "$_brb" > "$_brn"; } 2>/dev/null || _brl="$_brl$_brn|$_brb|$_brw
 "
   done < "$_brs"
@@ -522,6 +533,8 @@ _hc_main() {
     _hc_heat || _rc=1
     # 5G of both keepers (after they are stopped)
     _hc_nr || _rc=1
+    # JobScheduler flex policy (x_job_limit): memory-only, so it is not in rom.bak
+    _hc_flex
     # Battery Saver turned on by HyperCool, and what the low-battery mode changed
     _hc_saver
     hc_low_release || _rc=1
@@ -538,6 +551,7 @@ _hc_main() {
     if [ "$_feat" = "rr_adapt" ]; then
       _hc_stop_rr || _rc=1
     fi
+    [ "$_feat" = "x_job_limit" ] && _hc_flex
     restore_feature "$_feat" || _rc=1
     if [ "$_rc" -eq 0 ]; then
       echo "Restored: $_feat"

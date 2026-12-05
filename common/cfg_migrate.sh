@@ -11,12 +11,12 @@
 hc_migrate_config() {
   _f=$1
   [ -f "$_f" ] || return 0
-  # config version: 5 or newer is already current, so an update never migrates twice
+  # config version: 6 or newer is already current, so an update never migrates twice
   # and a downgrade of a newer module does not rewrite the config backwards
   _cv=$(sed -n 's/^cfg_ver=//p' "$_f" | tail -n 1 | tr -d '\r')
   case "$_cv" in
     ''|*[!0-9]*) _cv=0 ;;
-    *) [ "$_cv" -ge 5 ] && return 1 ;;
+    *) [ "$_cv" -ge 6 ] && return 1 ;;
   esac
   _hc_mv() { # <key> <old default> <new default>
     _cur=$(sed -n "s/^$1=//p" "$_f" | tail -n 1 | tr -d '\r')
@@ -44,10 +44,10 @@ hc_migrate_config() {
     sed -i -e 's/^rr_active=.*/rr_active=0/' -e 's/^rr_idle=.*/rr_idle=0/' "$_f"
   fi
   fi
-  # v2.5.6: Background apps on little cores off by default; its limits become a share of the little
+  if [ "$_cv" -lt 5 ]; then
+  # v2.5.6: its limits become a share of the little
   # cores' top speed (80% / 90%). Values set by hand keep their old meaning (bg_rel=0).
   # GPU idle timer 64 ms (only shortens the ROM timer) and the stock start level after idle.
-  _hc_mv bg_cpuset 1 0
   _bu=$(sed -n 's/^bg_uclamp=//p' "$_f" | tail -n 1 | tr -d '\r')
   _bs=$(sed -n 's/^bg_sys_uclamp=//p' "$_f" | tail -n 1 | tr -d '\r')
   case "$_bu" in ''|0|25) ;; *) _own=1 ;; esac
@@ -63,12 +63,28 @@ hc_migrate_config() {
   _hc_mv gpu_idle_low 1 0
   # Faster network connections is tuned for speed, not battery: off by default
   _hc_mv x_net 1 0
+  fi
+  # v2.5.7 (cfg_ver 6): Background apps on little cores and Scheduler and governor tuning are on by default;
+  # a switch that still holds the old default (off) moves to on
+  _hc_mv bg_cpuset 0 1
+  _hc_mv x_sched 0 1
+  # v2.5.7: Disable kernel touch boost is now Lighter kernel touch boost and defaults to Light
+  # (recommended); a config that had the old switch on moves to Light
+  _iob=$(sed -n 's/^input_boost_off=//p' "$_f" | tail -n 1 | tr -d '\r')
+  if [ "$_iob" = 1 ]; then
+    if grep -q '^input_boost_mode=' "$_f"; then
+      sed -i 's/^input_boost_mode=.*/input_boost_mode=1/' "$_f"
+    else
+      [ -s "$_f" ] && [ -n "$(tail -c1 "$_f")" ] && echo >> "$_f"
+      echo 'input_boost_mode=1' >> "$_f"
+    fi
+  fi
   # never append to a last line without a newline: cfg_ver would join that value
   [ -s "$_f" ] && [ -n "$(tail -c1 "$_f")" ] && echo >> "$_f"
   if grep -q '^cfg_ver=' "$_f"; then
-    sed -i 's/^cfg_ver=.*/cfg_ver=5/' "$_f"
+    sed -i 's/^cfg_ver=.*/cfg_ver=6/' "$_f"
   else
-    echo 'cfg_ver=5' >> "$_f"
+    echo 'cfg_ver=6' >> "$_f"
   fi
   return 0
 }
