@@ -474,6 +474,8 @@ hc_batp_release() {
     # the mtbf current regulation: 0 (no limit) is always the normal value
     [ "$_brk" = reg ] && _brb=0
     chmod u+w "$_brn" 2>/dev/null
+    # Xiaomi smart_chg lets go reliably with 2, then 0 about 3 s later
+    case "$_brn" in */qcom-battery/smart_chg) { echo 2 > "$_brn"; } 2>/dev/null; sleep 3; _brb=0 ;; esac
     { echo "$_brb" > "$_brn"; } 2>/dev/null || _brl="$_brl$_brn|$_brb|$_brw
 "
   done < "$_brs"

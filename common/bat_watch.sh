@@ -80,7 +80,8 @@ bypass|$HC_SYS/class/qcom-battery/battery_charging_enabled|1|0
 bypass|$HC_SYS/devices/platform/charger/bypass_charger|0|1
 bypass|$BP/mtk_battery_cmd/current_cmd|0 0|0 1
 bypass|$HC_SYS/class/qcom-battery/charging_enabled|1|0
-bypass|$HC_SYS/class/qcom-battery/smart_chg|2|3
+bypass|$HC_SYS/class/xm_power/charger/smart_charge/smart_night|0|1
+bypass|$HC_SYS/class/qcom-battery/smart_chg|0|3
 bypass|$HC_SYS/class/qcom-battery/night_charging|0|1
 bypass|$PS/battery/charge_enabled|1|0
 bypass|$PS/battery/charge_disable|0|1
@@ -115,6 +116,9 @@ bypass|$PS/battery/disable_charging|0|1
 bypass|$PS/battery/enable_charging|1|0
 bypass|$PS/battery/ChargerEnable|1|0
 bypass|$HC_SYS/devices/platform/battery/ChargerEnable|1|0
+bypass|$HC_SYS/devices/platform/battery/Charging_Enable|1|0
+bypass|$BP/driver/charger_limit_enable|0|1
+bypass|$HC_SYS/class/oplus_chg/battery/charging_enable|1|0
 bypass|$PS/battery/hmt_ta_charge|1|0
 bypass|$PS/battery/bd_trickle_cnt|0|1
 bypass|$PS/battery/restricted_charging|0|1
@@ -225,6 +229,12 @@ wr() {
   chmod u+w "$1" 2>/dev/null
   { echo "$2" > "$1"; } 2>/dev/null
 }
+# wrn: puts a normal value back. Xiaomi smart_chg only lets go reliably when 2 (navigation mode, not active)
+# is written first and 0 about 3 s later (MiBypassCharge, Redmi K70); a plain 0 can stay held
+wrn() {
+  [ "$1" = "$SCN" ] && [ -e "$1" ] && { wr "$1" 2; sleep 3; wr "$1" 0; return; }
+  wr "$1" "$2"
+}
 # battery current as a signed number in mA (current_now is uA on most kernels, mA on some; a charging
 # current read just before the switch tells which: "cur_unit <raw while charging>" sets CU)
 CU=""
@@ -292,7 +302,7 @@ CUTLIKE=" "
 PMISS=0
 GLOW=0
 CCF=0
-OFFT=0; OFFN=""; OFFC=0
+OFFT=0; OFFN=""; OFFC=0; OFFL=0; OFFW=${HC_BOFFW:-600}
 CUTT=$(date +%s)
 PLOGGED=""; CUTWAIT=0; HT=0; HTS=0; HLV=0; HG=0; GNAME=""; NGAME=0
 # candidates in the order to try: the switch that worked before first. $1 = 1: no input cut
@@ -438,7 +448,7 @@ known_on() {
   fi
   case "$_cur" in *[!0-9\ ]*) ;; *) wo "$_rn" || { same "$_cur" "$_pv" && return 1; } ;; esac
   echo "$_rn|$_nv|$_pv|$_rk" > "$SAVE"
-  wr "$_rn" "$_pv" && took "$_rn" "$_pv" || { wr "$_rn" "$_nv"; rm -f "$SAVE"; return 1; }
+  wr "$_rn" "$_pv" && took "$_rn" "$_pv" || { wrn "$_rn" "$_nv"; rm -f "$SAVE"; return 1; }
   PKIND=$_rk; PNODE=$_rn; PNORM=$_nv; PVAL=$_pv; PKF=$KF
   PAUSED=1; PSINCE=$(date +%s); NPAUSE=$((NPAUSE + 1)); PMISS=0
   return 0
@@ -487,7 +497,7 @@ pause_on() {
     # recorded before the write: a keeper stopped in the middle still puts it back
     echo "$_n|$_nv|$_pv|$_ki" > "$SAVE"
     wr "$_n" "$_pv" || { rm -f "$SAVE"; echo "bad|$_n"; continue; }
-    if ! took "$_n" "$_pv"; then wr "$_n" "$_nv"; rm -f "$SAVE"; echo "bad|$_n"; continue; fi
+    if ! took "$_n" "$_pv"; then wrn "$_n" "$_nv"; rm -f "$SAVE"; echo "bad|$_n"; continue; fi
     # two readings in a row: one read can catch the driver between two states
     _i=0; _okp=0; _hit=0
     while [ "$_i" -lt "$VER" ]; do
@@ -503,12 +513,12 @@ pause_on() {
       if [ "$HOW" = cut ]; then
         _ki="cut"
       else
-        wr "$_n" "$_nv"; rm -f "$SAVE"; echo "cutlike|$_n|$_nv|$_pv"; continue
+        wrn "$_n" "$_nv"; rm -f "$SAVE"; echo "cutlike|$_n|$_nv|$_pv"; continue
       fi
     fi
     if [ "$_okp" = 1 ]; then echo "ok|$_ki|$_n|$_nv|$_pv"; break; fi
     # the battery still charges: this switch does nothing on this phone
-    wr "$_n" "$_nv"; rm -f "$SAVE"; echo "bad|$_n"
+    wrn "$_n" "$_nv"; rm -f "$SAVE"; echo "bad|$_n"
   done)
   for _b in $(echo "$_tmp" | sed -n 's/^bad|//p'); do BAD="$BAD$_b "; [ "$_b" = "$SCN" ] && { [ -f "$SCB" ] && echo 2 > "$SCB" || echo 1 > "$SCB"; }; done
   for _b in $(echo "$_tmp" | sed -n 's/^cutlike|\([^|]*\)|.*/\1/p'); do CUTLIKE="$CUTLIKE$_b "; done
@@ -522,7 +532,7 @@ pause_on() {
       if [ "$_pv" = @max ]; then _mx=$(rd "${_b}_max"); case "$_mx" in ''|*[!0-9]*) continue ;; esac; _pv=$((_mx - 1)); fi
       echo "$_b|$_nv|$_pv|cut" > "$SAVE"
       wr "$_b" "$_pv" && took "$_b" "$_pv" && { _ok="ok|cut|$_b|$_nv|$_pv"; break; }
-      wr "$_b" "$_nv"; rm -f "$SAVE"
+      wrn "$_b" "$_nv"; rm -f "$SAVE"
     done
   fi
   # smart_chg was in this full check (or an earlier switch passed): not tried again for mtbf_current
@@ -548,7 +558,7 @@ pause_off() {
   fi
   # back to Cooler charging's level, not to a looser one read when the pause began
   [ "$PNODE" = "$CCN" ] && [ -n "$CCL" ] && case "$_pn" in ''|*[!0-9]*) ;; *) [ "$_pn" -lt "$CCL" ] && _pn=$CCL ;; esac
-  wr "$PNODE" "$_pn"
+  wrn "$PNODE" "$_pn"
   took "$PNODE" "$_pn" || wr "$PNODE" "$_pn"
   rm -f "$SAVE"
   PAUSED=0
@@ -599,7 +609,9 @@ pause_tick() {
   # (a switch that keeps the charger online is looked for); the input cut stays the last resort
   if [ "$OFFT" -gt 0 ]; then
     if [ $((_now - OFFT)) -le 15 ]; then
-      OFFC=$((OFFC + 1))
+      # two drops count together only when they are close in time (a cable moved twice days apart is not a bad switch)
+      [ $((_now - OFFL)) -gt "$OFFW" ] && OFFC=0
+      OFFC=$((OFFC + 1)); OFFL=$_now
       if [ "$OFFC" -ge 2 ]; then
         BAD="$BAD$OFFN "; OFFC=0
         [ "$(cut -d'|' -f2 "$NODEF" 2>/dev/null)" = "$OFFN" ] && rm -f "$NODEF"
@@ -639,7 +651,7 @@ pause_tick() {
         # nothing to read back: when the charging comes back it is switched off and on again (the
         # firmware can drop the mode on its own, writing the same value again is then ignored)
         # (once, at the first look that sees it charging: the firmware needs a few seconds to take it)
-        if [ "$PMISS" = 0 ] && [ $((_now - PSINCE)) -ge 10 ] && ! no_charge; then wr "$PNODE" "$PNORM"; sleep 1; wr "$PNODE" "$PVAL"; CCF=$_now; cc_tick; fi
+        if [ "$PMISS" = 0 ] && [ $((_now - PSINCE)) -ge 10 ] && ! no_charge; then wr "$PNODE" 2; sleep 1; wr "$PNODE" "$PNORM"; sleep 1; wr "$PNODE" "$PVAL"; CCF=$_now; cc_tick; fi
       else
         took "$PNODE" "$PVAL" || wr "$PNODE" "$PVAL"
       fi
@@ -963,7 +975,7 @@ rel_save() {
     [ -n "$_n" ] && [ -e "$_n" ] || continue
     # a current limit that is not ours any more (the ROM changed it) stays as it is
     [ "$_pk" = limit ] && ! took "$_n" "$_pv" && continue
-    wr "$_n" "$_nv"
+    wrn "$_n" "$_nv"
   done < "$SAVE"
   rm -f "$SAVE"
 }

@@ -2146,7 +2146,7 @@ hc_bat_stop() {
 hc_batp_nodes() {
   for _e in bypass:/sys/class/power_supply/battery/charging_enabled bypass:/sys/class/power_supply/battery/battery_charging_enabled \
             bypass:/sys/class/qcom-battery/battery_charging_enabled bypass:/sys/devices/platform/charger/bypass_charger \
-            bypass:/proc/mtk_battery_cmd/current_cmd bypass:/sys/class/qcom-battery/charging_enabled bypass:/sys/class/qcom-battery/smart_chg bypass:/sys/class/qcom-battery/night_charging \
+            bypass:/proc/mtk_battery_cmd/current_cmd bypass:/sys/class/qcom-battery/charging_enabled bypass:/sys/class/xm_power/charger/smart_charge/smart_night bypass:/sys/class/qcom-battery/smart_chg bypass:/sys/class/qcom-battery/night_charging \
             bypass:/sys/class/power_supply/battery/charge_enabled bypass:/sys/class/power_supply/battery/charge_disable \
             bypass:/sys/class/power_supply/battery_ext/smart_charging_interruption bypass:/sys/class/power_supply/battery/mmi_charging_enable \
             bypass:/sys/class/power_supply/battery/op_disable_charge bypass:/sys/devices/platform/mt-battery/disable_charger \
@@ -2164,7 +2164,7 @@ hc_batp_nodes() {
             bypass:/sys/class/power_supply/battery/charge_behaviour bypass:/sys/class/power_supply/battery/charging_state \
             bypass:/sys/class/power_supply/battery/charger_control bypass:/sys/class/power_supply/battery/disable_charging \
             bypass:/sys/class/power_supply/battery/enable_charging bypass:/sys/class/power_supply/battery/ChargerEnable \
-            bypass:/sys/devices/platform/battery/ChargerEnable bypass:/sys/class/power_supply/battery/hmt_ta_charge \
+            bypass:/sys/devices/platform/battery/ChargerEnable bypass:/sys/devices/platform/battery/Charging_Enable bypass:/proc/driver/charger_limit_enable bypass:/sys/class/oplus_chg/battery/charging_enable bypass:/sys/class/power_supply/battery/hmt_ta_charge \
             bypass:/sys/class/power_supply/battery/bd_trickle_cnt bypass:/sys/class/power_supply/battery/restricted_charging \
             bypass:/sys/class/qcom-battery/batt_protect_en bypass:/sys/class/battchg_ext/charge_disable \
             bypass:/sys/class/asuslib/charger_limit_en bypass:/sys/devices/platform/lge-unified-nodes/charging_completed \
