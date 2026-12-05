@@ -639,7 +639,11 @@ f_x_job_limit() {
   _jl=$(cfg x_job_limit 0)
   if [ "$_jl" = 0 ]; then
     grep -q '^x_job_limit|' "$HC_ROMBAK" 2>/dev/null && restore_feature x_job_limit
-    rm -f "$HC_DATA/.job_flex"
+    # the flex policy lives in JobScheduler memory only: reset it too, or it stays active until a reboot
+    if [ -f "$HC_DATA/.job_flex" ]; then
+      cmd jobscheduler reset-flex-policy </dev/null >/dev/null 2>&1
+      rm -f "$HC_DATA/.job_flex"
+    fi
     st x_job_limit off
     return
   fi

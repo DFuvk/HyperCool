@@ -21,6 +21,11 @@ case "$_cp" in ''|*[!0-9]*) ;; *) grep -q cache_clean "/proc/$_cp/cmdline" 2>/de
 # stop the CPU keeper (frequency caps / prime parking)
 _kp=$(cat "$HC_DATA/cpu_watch.pid" 2>/dev/null)
 case "$_kp" in ''|*[!0-9]*) ;; *) grep -q cpu_watch "/proc/$_kp/cmdline" 2>/dev/null && kill "$_kp" 2>/dev/null ;; esac
+# JobScheduler flex policy (x_job_limit): it lives in JobScheduler memory only, not in rom.bak
+if [ -f "$HC_DATA/.job_flex" ]; then
+  cmd jobscheduler reset-flex-policy </dev/null >/dev/null 2>&1
+  rm -f "$HC_DATA/.job_flex"
+fi
 # stop a running app optimization (dex2oat); compiled apps stay compiled
 _dp=$(cat "$HC_DATA/dexopt/pid" 2>/dev/null)
 case "$_dp" in ''|*[!0-9]*) ;; *) grep -q dexopt "/proc/$_dp/cmdline" 2>/dev/null && kill "$_dp" 2>/dev/null ;; esac
