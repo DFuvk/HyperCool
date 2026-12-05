@@ -1156,8 +1156,8 @@
     if (!(parseInt(c.cfg_ver, 10) >= 6)) {
       if (String(c.bg_cpuset) === '0') c.bg_cpuset = '1';
       if (String(c.x_sched) === '0') c.x_sched = '1';
-      // Disable kernel touch boost is now a mode: a config that had it on keeps the boost off
-      if (String(c.input_boost_off) === '1' && (c.input_boost_mode == null || String(c.input_boost_mode) === '')) c.input_boost_mode = '2';
+      // Disable kernel touch boost is now Lighter kernel touch boost: it moves to Light (recommended)
+      if (String(c.input_boost_off) === '1') c.input_boost_mode = '1';
       c.cfg_ver = '6';
     }
     return c;
