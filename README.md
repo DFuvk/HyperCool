@@ -39,7 +39,7 @@ Updates show up in the root manager through `update.json`. Changes per version: 
 
 **CPU and GPU**
 - Big / little core, GPU and memory bus caps (with lock), GPU power collapse
-- Calmer CPU governor (WALT / schedutil), touch boost off, background apps on little cores, prime core parking (Qualcomm)
+- Calmer CPU governor (WALT / schedutil), lighter touch boost, background apps on little cores, prime core parking (Qualcomm)
 - CPU keeper puts the caps back when the ROM undoes them
 
 **Screen off**

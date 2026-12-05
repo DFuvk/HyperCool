@@ -67,6 +67,16 @@ var HC = window.HC || (window.HC = {});
       ['Sensors paused for apps', 'New in Screen off: a while after the screen goes off, apps that still listen to sensors get no sensor data until the screen turns on.'],
       ['Jobs wait for the charger', 'Fewer background jobs can also let flexible jobs wait for charging on Android 14 and newer.'],
       ['Quieter kernel', 'Reduce leftover kernel logging also stops kernel audit records and dnotify.']
+    ],
+    '2.5.7': [
+      ['Bypass Charging, more patient', 'A switch is only dropped when the charger goes offline twice within 10 minutes, no longer after slips spread over days.'],
+      ['More charging switches', 'Bypass Charging also tries more Xiaomi, Oplus and MediaTek switches. A switch is only used after the check shows it works.'],
+      ['Clean release on Xiaomi', 'The Xiaomi navigation mode is let go in two steps, so charging comes back after a pause, a Revert or an uninstall.'],
+      ['Bypass resumes 2 °C cooler', 'Bypass charging resumes 2 °C below the pause temperature (it was 3 °C).'],
+      ['Flexible jobs reset', 'Revert, turning the module off and uninstalling also reset the flexible jobs setting.'],
+      ['Lighter touch boost', 'Disable kernel touch boost is now Lighter kernel touch boost: by default it keeps the boost but cuts it to 40 ms and drops the big-core push, so the UI and the camera shutter stay quick. Off is still there.'],
+      ['Quicker idle refresh rate', 'Adaptive refresh rate goes back to the idle rate 1 s after the last touch by default.'],
+      ['Recommended preset', 'Background apps on little cores and Scheduler and governor tuning are on in Recommended, and an update turns them on if they were still off.']
     ]
   };
 })();

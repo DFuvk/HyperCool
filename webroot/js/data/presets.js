@@ -6,7 +6,7 @@ var HC = window.HC || (window.HC = {});
   'use strict';
   HC.PRESETS = [
     { n: 'Recommended', v: null },
-    { n: 'Max battery', v: { cpu_cap: '88', cpu_cap_little: '80', prime_park: '0', gpu_cap: '1', gpu_idle: '1', walt_tune: '1', input_boost_off: '1',
+    { n: 'Max battery', v: { cpu_cap: '88', cpu_cap_little: '80', prime_park: '0', gpu_cap: '1', gpu_idle: '1', walt_tune: '1', input_boost_off: '1', input_boost_mode: '2',
         bg_cpuset: '1', bg_uclamp: '80', bg_sys_uclamp: '90', bg_rel: '1', blur_off: '1', cpu_idle: '1', ufs_pm: '1', vm_tune: '1', io_tune: '1', debug_off: '1',
         debug_props: '1', wakelock_block: '1', protect_apps: '1', app_bucket: '1', bg_block: '1', app_freezer: '1', doze_aggr: '3', devcfg_lock: '1', gms_doze: '1',
         scan_off: '1', loc_throttle: '2', net_save: '1', standby: '1', stats_reduce: '1', tracking_off: '1', debloat: '1', joyose_off: '1',
@@ -32,7 +32,7 @@ var HC = window.HC || (window.HC = {});
   ];
 
   HC.PRESET_INFO = [
-    { i: 'star', d: 'Cooler cores, deeper sleep and safe defaults for most phones', x: 'Cooler big cores, a calmer governor, deeper sleep, messengers protected, safe Extras and auto cache clean' },
+    { i: 'star', d: 'Cooler cores, deeper sleep and safe defaults for most phones', x: 'Cooler big cores, a calmer governor, background apps on little cores, scheduler and governor tuning, deeper sleep, messengers protected, safe Extras and auto cache clean' },
     { i: 'leaf', d: 'Strongest savings: 88% big-core and 80% little-core caps, strict Doze, little background work', x: '88% / 80% CPU caps, GPU one step lower, strict Doze, restricted background apps, 60 Hz, Extreme Battery Saver at 20%, Low-battery mode and the new standby switches. Your own choices for charging, history, refresh rate, ZRAM, Heat guard, Night saver and the hunters are kept' },
     { i: 'game', d: 'Full GPU speed for games, a cooler CPU and no heat from charging while you play', x: 'Full GPU speed (no GPU or bus cap, throttling off, stock idle timer), stock touch boost and governor, 95% big-core cap, Performance multitasking, low-latency network, no background scans, bypass charging while gaming or at 40 °C. Game battery mode, Heat guard and your other own choices are kept' },
     { i: 'sliders', d: '' },

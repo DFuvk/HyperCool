@@ -9,7 +9,7 @@
 # limit holds the bypass, the ROM thermal service may raise it again). A plain sleep does not wake the
 # phone from deep sleep, so it only runs while the phone is awake anyway.
 # Charging pause: at the temperature or level, or while a game is open, charging is stopped and comes
-# back 3 C cooler (at least 2 min later), 3% lower or when the game is closed.
+# back 2 C cooler (at least 2 min later), 3% lower or when the game is closed.
 #   bypass = a charging switch of the kernel: the charger powers the phone, the battery is left alone
 #   limit  = the charge current (or the charger level) is set to 0 / the lowest: the same, done the way
 #            "simulated bypass" modules do it, for kernels without a switch
@@ -621,10 +621,10 @@ pause_tick() {
     fi
     OFFT=0
   fi
-  # what holds the pause: temperature (until 3 C cooler, 2 min at least), level (until 3% lower), game
+  # what holds the pause: temperature (until 2 C cooler, 2 min at least), level (until 3% lower), game
   if [ "$PT" -gt 0 ] && [ -n "$_t" ]; then
     if [ "$_t" -ge "$PT" ]; then [ "$HT" = 0 ] && HTS=$_now; HT=1
-    elif [ "$HT" = 1 ] && [ "$_t" -le $((PT - 30)) ] && [ $((_now - HTS)) -ge "$MINP" ]; then HT=0; fi
+    elif [ "$HT" = 1 ] && [ "$_t" -le $((PT - 20)) ] && [ $((_now - HTS)) -ge "$MINP" ]; then HT=0; fi
   else
     # temperature not readable: never keep charging paused for the temperature blind
     HT=0
@@ -694,7 +694,7 @@ pause_tick() {
   if [ "$_pr" = 0 ]; then
     PWHY=$_why
     case "$_why" in
-      temp) [ "$PLOGGED" != temp ] && klog battery "Charging paused" "$(fmt "$_t"), back at $(fmt $((PT - 30))): $(how_txt) ($(short "$PNODE"))" ;;
+      temp) [ "$PLOGGED" != temp ] && klog battery "Charging paused" "$(fmt "$_t"), back at $(fmt $((PT - 20))): $(how_txt) ($(short "$PNODE"))" ;;
       level) [ "$PLOGGED" != level ] && klog battery "Charging paused" "battery at ${_l}%, held at ${PL}%: $(how_txt) ($(short "$PNODE"))" ;;
       game) NGAME=$((NGAME + 1)); klog battery "Bypass while gaming" "$GNAME open: $(how_txt) ($(short "$PNODE"))" ;;
     esac

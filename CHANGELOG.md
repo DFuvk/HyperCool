@@ -1,6 +1,18 @@
 # Changelog
 
-> Current build: **v2.5.6 (256)**.
+> Current build: **v2.5.7 (257)**.
+
+## v2.5.7 (257)
+
+- Fixed: Bypass Charging now drops a charging switch only when the charger goes offline twice within 10 minutes, not after slips spread over days.
+- New: Bypass Charging also tries more Xiaomi, Oplus and MediaTek charging switches; a switch is kept only after the check shows that it works.
+- Fixed: Xiaomi navigation mode (`smart_chg`) is released in two steps (2, then 0 after 3 s), so charging comes back after a pause, a Revert or an uninstall.
+- Changed: Bypass Charging resumes 2 °C below the pause temperature (it was 3 °C).
+- Fixed: Revert, turning the module off and uninstalling also reset the JobScheduler flex policy (`x_job_limit` / `x_job_flex`).
+- Changed: Disable kernel touch boost is now Lighter kernel touch boost. By default it keeps the boost but cuts it to 40 ms and drops the big-core push; Off is still available for the old behaviour.
+- Changed: Adaptive refresh rate goes back to the idle rate 1 s after the last touch by default.
+- Changed: Background apps on little cores and Scheduler and governor tuning are on by default, and Recommended includes them; an update turns them on if they still held the old default.
+- Changed: The config moves to `cfg_ver=6`; existing values are migrated once. A config with Disable kernel touch boost on keeps the boost off.
 
 ## v2.5.6 (256)
 

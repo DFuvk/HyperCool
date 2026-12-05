@@ -556,24 +556,39 @@ f_walt_tune() {
 f_input_boost_off() {
   on input_boost_off || { st input_boost_off off; return; }
   cnt_reset
+  # input_boost_mode 1 (default) = light: the boost stays but is cut to 40 ms at most and no longer pushes
+  # tasks to the big cores (a shorter window is never made longer); 2 = off (the old behaviour, can lag)
+  _im=$(cfg input_boost_mode 1); [ "$_im" = 2 ] || _im=1
   _b=/proc/sys/walt/input_boost
   if on_qcom_ok && [ -f "$_b/input_boost_ms" ]; then
-    wn "$_b/input_boost_ms" 0
-    if [ -f "$_b/input_boost_freq" ]; then
-      _z=""; for _x in $(rd "$_b/input_boost_freq"); do _z="$_z 0"; done
-      [ -n "$_z" ] && wn "$_b/input_boost_freq" "${_z# }"
+    if [ "$_im" = 2 ]; then
+      wn "$_b/input_boost_ms" 0
+      if [ -f "$_b/input_boost_freq" ]; then
+        _z=""; for _x in $(rd "$_b/input_boost_freq"); do _z="$_z 0"; done
+        [ -n "$_z" ] && wn "$_b/input_boost_freq" "${_z# }"
+      fi
+    else
+      ib_cap "$_b/input_boost_ms"
     fi
     [ -f "$_b/sched_boost_on_input" ] && wn "$_b/sched_boost_on_input" 0
   fi
   on_qcom_ok && for _n in /sys/module/cpu_boost/parameters/input_boost_ms \
-            /sys/module/cpu_boost/parameters/powerkey_input_boost_ms \
             /sys/devices/system/cpu/cpu_boost/input_boost_ms; do
-    [ -f "$_n" ] && wn "$_n" 0
+    [ -f "$_n" ] || continue
+    if [ "$_im" = 2 ]; then wn "$_n" 0; else ib_cap "$_n"; fi
   done
-  # MediaTek perfmgr touch boost
+  [ "$_im" = 2 ] && on_qcom_ok && [ -f /sys/module/cpu_boost/parameters/powerkey_input_boost_ms ] && wn /sys/module/cpu_boost/parameters/powerkey_input_boost_ms 0
+  # MediaTek perfmgr touch boost (only in the off mode: there is no lighter switch)
   _tb=/proc/perfmgr/tchbst/user/usrtch
-  on_mtk_ok && [ -f "$_tb" ] && { echo "enable 0" > "$_tb"; } 2>/dev/null && cnt_ok
-  fin input_boost_off "kernel touch boost disabled"
+  [ "$_im" = 2 ] && on_mtk_ok && [ -f "$_tb" ] && { echo "enable 0" > "$_tb"; } 2>/dev/null && cnt_ok
+  if [ "$_im" = 2 ]; then fin input_boost_off "kernel touch boost disabled"
+  else fin input_boost_off "touch boost lighter: 40 ms at most, no big-core push" "no touch boost node on this kernel"; fi
+}
+# ib_cap <node>: touch boost time at most 40 ms; a shorter one stays
+ib_cap() {
+  _ibv=$(rd "$1")
+  case "$_ibv" in ''|*[!0-9]*) return 0 ;; esac
+  if [ "$_ibv" -gt 40 ]; then wn "$1" 40; else cnt_ok; fi
 }
 
 # bg_uval <value>: uclamp.max to write (two decimals), empty = leave stock. Uses _rel / _lc / _bc of f_bg_cpuset.
@@ -1990,7 +2005,7 @@ f_rr_adapt() {
   _rp=$(cat "$HC_DATA/.rr_props" 2>/dev/null)
   _rd="${_mx} Hz on touch, ${_mn} Hz when idle"
   # active rate only while touching: small keeper, idle rate again rr_hold s (1-5) after the last touch
-  _rh=$(rng rr_hold 2 1 5); [ "$_rh" = 0 ] && _rh=2
+  _rh=$(rng rr_hold 1 1 5); [ "$_rh" = 0 ] && _rh=1
   if command -v getevent >/dev/null 2>&1 && command -v mkfifo >/dev/null 2>&1; then
     nohup sh "$MODDIR/common/rr_watch.sh" "$_mx" "$_mn" "$_rh" "$_mi" "${HC_RRAPP:-0}" adapt >/dev/null 2>&1 &
     _i=0; while [ "$_i" -lt 5 ] && ! hc_rr_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
@@ -2258,7 +2273,7 @@ f_bat_watch() {
     _bd="keeper pid $_bq"
     if [ "$_bp" = 1 ]; then
       _pw=""
-      [ "$_pt" -gt 0 ] && _pw="paused at ${_pt} C, back at $((_pt - 3)) C"
+      [ "$_pt" -gt 0 ] && _pw="paused at ${_pt} C, back at $((_pt - 2)) C"
       [ "$_pl" -gt 0 ] && _pw="${_pw:+$_pw; }held at ${_pl}%"
       [ "$_bg" = 1 ] && _pw="${_pw:+$_pw; }bypass while $(grep -c . "$HC_DATA/batp.games") game(s) run$([ "$_bgs" = 1 ] && echo " with the screen on")"
       st chg_pause applied "$_pw; switches ($_how): ${_nl% }; the one that works is found the first time charging is paused ($_bd)"
@@ -2444,7 +2459,7 @@ f_rr_app() {
   fi
   _mi=0
   case "$(settings get secure miui_refresh_rate </dev/null 2>/dev/null)" in ''|null) ;; *) _mi=1 ;; esac
-  _rh=$(rng rr_hold 2 1 5); [ "$_rh" = 0 ] && _rh=2
+  _rh=$(rng rr_hold 1 1 5); [ "$_rh" = 0 ] && _rh=1
   nohup sh "$MODDIR/common/rr_watch.sh" 0 0 "$_rh" "$_mi" "$HC_RRAPP" app >/dev/null 2>&1 &
   _i=0; while [ "$_i" -lt 5 ] && ! hc_rr_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
   if _rq=$(hc_rr_pid); then

@@ -6,7 +6,7 @@
 
   var MODID = 'hypercool';
   var DATA = '/data/adb/hypercool';
-  var CFG_VER = '5';
+  var CFG_VER = '6';
   var ENV = 'export PATH=/system/bin:/system/xbin:/vendor/bin:/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:$PATH; ';
   var HAS_KSU = (typeof window.ksu !== 'undefined' && window.ksu && typeof window.ksu.exec === 'function');
 
@@ -1008,7 +1008,7 @@
   /* io */
   var ORDER = [
     ['Heat control (kernel)', ['cpu_cap', 'cpu_cap_lock', 'cpu_cap_little', 'cpu_cap_little_lock', 'prime_park', 'gpu_cap', 'gpu_cap_lock', 'bus_cap', 'bus_cap_lock', 'gpu_idle', 'gpu_idle_timer', 'gpu_idle_low', 'gpu_throttle', 'walt_tune', 'walt_hispeed_load',
-      'walt_up_rate', 'walt_sched_boost_off', 'walt_task_util', 'input_boost_off', 'bg_cpuset', 'bg_uclamp', 'bg_daemons', 'bg_sys_uclamp', 'bg_sys_latency', 'bg_rel', 'blur_off', 'heat_guard', 'heat_guard_temp', 'heat_guard_cpu', 'heat_guard_rr', 'heat_guard_bg', 'heat_guard_dex', 'heat_guard_saver', 'temp_warn', 'temp_warn_temp', 'temp_warn_cause', 'temp_warn_rise', 'game_mode', 'game_mode_fps', 'game_mode_scale', 'game_mode_pkgs', 'charge_cool', 'charge_cool_level', 'chg_pause', 'chg_pause_temp', 'chg_pause_level', 'chg_pause_game', 'chg_pause_game_screen', 'chg_pause_game_pkgs', 'chg_pause_how']],
+      'walt_up_rate', 'walt_sched_boost_off', 'walt_task_util', 'input_boost_off', 'input_boost_mode', 'bg_cpuset', 'bg_uclamp', 'bg_daemons', 'bg_sys_uclamp', 'bg_sys_latency', 'bg_rel', 'blur_off', 'heat_guard', 'heat_guard_temp', 'heat_guard_cpu', 'heat_guard_rr', 'heat_guard_bg', 'heat_guard_dex', 'heat_guard_saver', 'temp_warn', 'temp_warn_temp', 'temp_warn_cause', 'temp_warn_rise', 'game_mode', 'game_mode_fps', 'game_mode_scale', 'game_mode_pkgs', 'charge_cool', 'charge_cool_level', 'chg_pause', 'chg_pause_temp', 'chg_pause_level', 'chg_pause_game', 'chg_pause_game_screen', 'chg_pause_game_pkgs', 'chg_pause_how']],
     ['Battery drain (kernel)', ['soff_prof', 'soff_cpu', 'soff_gpu', 'soff_boost', 'wifi_keep', 'soff_radio', 'soff_radio_min', 'soff_radio_bt', 'soff_data', 'soff_data_min', 'soff_data_mobile', 'soff_data_nfc', 'soff_sensors', 'soff_sensors_min', 'nr_off', 'nr_off_soff', 'nr_off_min', 'nr_off_heat', 'drain_alert', 'drain_alert_notify', 'drain_alert_rate', 'drain_cause', 'drain_cause_min', 'wl_hunt', 'wl_hunt_min', 'alarm_hunt', 'alarm_hunt_rate', 'bat_hist', 'cpu_idle', 'ufs_pm', 'vm_tune', 'vm_writeback', 'vm_stat_interval', 'vm_dirty_bg', 'vm_dirty', 'io_tune', 'debug_off',
       'debug_props', 'wakelock_block', 'wl_list']],
     ['Protected apps', ['protect_apps', 'protect_pkgs', 'app_bucket', 'bg_block', 'bg_block_pkgs', 'bg_block_exact', 'hibernate', 'hibernate_min', 'hibernate_mode', 'app_hib', 'app_disable', 'app_disable_pkgs']],
@@ -1147,9 +1147,18 @@
       var own = ['', '0', '25'].indexOf(bu) < 0 || ['', '0', '50'].indexOf(bs) < 0;
       if (own) { if (c.bg_rel == null) c.bg_rel = '0'; }
       else { if (bu === '25') c.bg_uclamp = '80'; if (bs === '50') c.bg_sys_uclamp = '90'; }
-      var mv5 = { bg_cpuset: ['1', '0'], gpu_idle_timer: ['20', '64'], gpu_idle_low: ['1', '0'], x_net: ['1', '0'] };
+      var mv5 = { gpu_idle_timer: ['20', '64'], gpu_idle_low: ['1', '0'], x_net: ['1', '0'] };
       Object.keys(mv5).forEach(function (k) { if (String(c[k]) === mv5[k][0]) c[k] = mv5[k][1]; });
       c.cfg_ver = '5';
+    }
+    // v2.5.7 (cfg_ver 6): Background apps on little cores and Scheduler and governor tuning are on by default;
+    // a switch that still holds the old default (off) moves to on
+    if (!(parseInt(c.cfg_ver, 10) >= 6)) {
+      if (String(c.bg_cpuset) === '0') c.bg_cpuset = '1';
+      if (String(c.x_sched) === '0') c.x_sched = '1';
+      // Disable kernel touch boost is now a mode: a config that had it on keeps the boost off
+      if (String(c.input_boost_off) === '1' && (c.input_boost_mode == null || String(c.input_boost_mode) === '')) c.input_boost_mode = '2';
+      c.cfg_ver = '6';
     }
     return c;
   }
