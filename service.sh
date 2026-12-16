@@ -28,6 +28,7 @@ HC_CFG=$HC_BOOTCFG
 on debug_props && hc_props "$HC_DEBUG_PROPS" persist >/dev/null
 on blur_off && hc_props "$HC_BLUR_PROPS" persist >/dev/null
 on x_props && apply_props_file "$MODDIR/common/x_props.txt" persist >/dev/null
+on x_preload && hc_preload_rom && hc_props "$HC_PRELOAD_PROPS" persist >/dev/null
 
 # ---------- wait for boot (bounded) ----------
 _i=0
@@ -42,6 +43,9 @@ if [ -f "$HC_DATA/safe_mode" ]; then
   log "safe mode had switched HyperCool off at $(cat "$HC_DATA/safe_mode" 2>/dev/null); it is on again"
   rm -f "$HC_DATA/safe_mode"
 fi
+
+# Adaptive refresh rate from the first seconds, not only after the apply delay
+hc_rr_early
 
 # zram right after boot, before apps fill it (it must be emptied to be rebuilt)
 HC_ZRAM_DONE=0
@@ -70,7 +74,7 @@ if [ -f "$MODDIR/disable" ] || [ -n "${_pfd_ok:-}" ]; then
   : # switched off / safe mode, or post-fs-data ran: status_pfd.conf is from this boot
 else
   log "post-fs-data stage was skipped this boot (root manager): re-applying its features from service"
-  sed -i '/^log_reduce=/d;/^debug_props=/d;/^x_props=/d' "$HC_STATUS"
+  sed -i '/^log_reduce=/d;/^debug_props=/d;/^x_props=/d;/^x_preload=/d' "$HC_STATUS"
   if on log_reduce; then
     if resetprop -n log.tag W >/dev/null 2>&1; then
       st log_reduce applied "only Warning+ logs written (service fallback)"
@@ -93,6 +97,17 @@ else
     else st x_props failed "no prop accepted (resetprop missing or refused)"; fi
   else
     st x_props off
+  fi
+  if on x_preload; then
+    if hc_preload_rom; then
+      _c=$(hc_props "$HC_PRELOAD_PROPS")
+      if [ "${_c:-0}" -gt 0 ]; then st x_preload applied "$_c preload props turned off for this boot (service fallback)"
+      else st x_preload failed "no prop accepted (resetprop missing or refused)"; fi
+    else
+      st x_preload skipped "needs Xiaomi HyperOS or MIUI (miui-services.jar and miui-framework.jar not found)"
+    fi
+  else
+    st x_preload off
   fi
   # SurfaceFlinger reads its timers when it starts: they could not be set before it started,
   # so let rr_adapt report honestly (0 props set by post-fs-data)
@@ -130,6 +145,7 @@ f_wakelock_block
 # ---------- ROM: blocked apps first (a moved app's protect record is restored
 # by f_bg_block itself), then protected apps ----------
 f_bg_block
+f_bg_data
 f_protect_apps
 f_app_bucket
 f_app_disable
@@ -218,7 +234,7 @@ hc_write_protected
 # Battery Saver and low-battery changes of the last boot, before the keepers start
 hc_saver_boot
 
-# ---------- screen-off profile keeper (after everything else, so it saves the final values) ----------
+# ---------- screen-off keeper (after everything else, so it saves the final values) ----------
 f_soff_prof
 
 # ---------- heat guard keeper ----------
@@ -266,7 +282,7 @@ fi
 
 _hgst=$(sed -n 's/^heat_guard=//p' "$HC_STATUS" 2>/dev/null | tail -n 1)
 case "$_hgst" in applied*|partial*) _hgrun=", heat guard running" ;; *) _hgrun="" ;; esac
-_desc="Heat and battery fix for Android - $(hc_soc_label) (one-shot at boot${_hgrun}$(hc_bat_pid >/dev/null && echo ", battery keeper running")$({ on soff_prof || on wifi_keep || on x_compact || on soff_radio || on soff_data || on nr_off || on drain_alert || on hibernate || on f2fs_gc || on x_dexopt_auto || on soff_sensors; } && echo ", screen-off keeper running")). Last boot: $_a applied, $_p partial, $_s unsupported, $_f failed, $_o off. Configure in WebUI. Telegram Channel: @ModuleArchives."
+_desc="Heat and battery fix for Android - $(hc_soc_label) (one-shot at boot${_hgrun}$(hc_bat_pid >/dev/null && echo ", battery keeper running")$({ on wifi_keep || on x_compact || on soff_radio || on soff_data || on nr_off || on drain_alert || on hibernate || on f2fs_gc || on x_dexopt_auto || on soff_sensors; } && echo ", screen-off keeper running")). Last boot: $_a applied, $_p partial, $_s unsupported, $_f failed, $_o off. Configure in WebUI. Telegram Channel: @ModuleArchives."
 sed -i "s#^description=.*#description=$_desc#" "$MODDIR/module.prop"
 
 # ---------- boot notification ----------

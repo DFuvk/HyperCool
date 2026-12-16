@@ -1,6 +1,35 @@
 # Changelog
 
-> Current build: **v2.5.7 (257)**.
+> Current build: **v2.6.0 (260)**.
+
+## v2.6.0 (260)
+
+- New: Apply now in the bottom bar applies the settings that can change live, without a reboot: CPU/GPU caps, refresh rate, Heat guard, Cooler charging and Bypass Charging, the screen-off and battery keepers, app lists and buckets, Doze and the other ROM settings. Turning a cap off puts the stock limits back first. Settings that only apply at boot still say "Restart to apply".
+- New: Extra logging props off clears more switches: MIUI/HyperOS log levels and debug toggles, vendor kernel/RIL/modem logging, traced perf, StrictMode and ANR reporting.
+- Changed: The Apply now texts are translated in every WebUI language.
+- Fixed: Adaptive refresh rate no longer drops to an auto 30 Hz idle rate, which blanked the screen on some panels.
+- Fixed: The unsaved-changes text in the bottom bar no longer collides with the Save button.
+
+## v2.5.9 (259)
+
+- New: Cooler charging has an "Only when the battery is warm" temperature: the current limit is held from that temperature up and let go 2 °C under it, so charging slows down before Bypass Charging pauses it.
+- New: Top battery use offers Block in background and No mobile data in background for the app you tap, and Recent activity offers No mobile data in background too.
+- New: Reset counters on Home clears Android's battery usage counters (`dumpsys batterystats --reset`), so drain can be compared from a fresh start. Battery history is kept.
+- Changed: Fewer background jobs (Strong), Aggressive Doze (Maximum) and Adaptive refresh rate are on by default; an update turns them on only while they still hold the old default.
+- Changed: The config moves to `cfg_ver=7`; existing values are migrated once.
+- Changed: Adaptive refresh rate starts right after boot with the rates of the last boot, instead of waiting for the boot apply delay; the apply restarts it with the current settings.
+- Changed: Fewer background jobs counts a batch size held at Android's own maximum (Android 15) as applied instead of a failure, and the flexible-jobs wording now says "prefer charging".
+- Changed: The text of Reduce leftover kernel logging now names the soft-lockup and hung-task debug detectors that it also turns off (the hardware watchdog stays on).
+- Removed: Adaptive screen-off power profile. The screen-off keeper still serves Keep Wi-Fi on, Location / Bluetooth, mobile data / NFC, sensors paused, wake lock and alarm hunters, hibernation, F2FS cleanup, app optimization and the drain alert. An old config keeps the unused keys harmlessly.
+- Fixed: Sensors paused for apps during screen-off does not pause anything when the call or audio check cannot be read, instead of treating an empty answer as "no call, no audio".
+
+## v2.5.8 (258)
+
+- New: Stop app preloading (Xiaomi HyperOS / MIUI only, off by default) turns off the ROM's app prestart, preload, precache, smart cache, dex and startup-class preload and the Smart Power Control process restart for this boot.
+- Changed: Disable debug and trace props and Extra logging props off also clear more IMS, radio, Bluetooth snoop, logkit and display driver log switches.
+- New: No mobile data in background (Protected apps, off by default) uses Android's own Background data switch for the apps you pick; open apps and Wi-Fi are not affected.
+- Changed: Cooler charging supports the thermal levels of older Snapdragon kernels (`system_temp_level`) and, on kernels with no charger level, sets the charge current limit itself (the stock value comes back on Revert).
+- Changed: Bypass Charging also tries the charging switches of Google Pixel, wireless charging and more kernels, and the thermal levels of older Snapdragon phones as a current limit.
 
 ## v2.5.7 (257)
 

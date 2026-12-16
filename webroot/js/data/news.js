@@ -77,6 +77,25 @@ var HC = window.HC || (window.HC = {});
       ['Lighter touch boost', 'Disable kernel touch boost is now Lighter kernel touch boost: by default it keeps the boost but cuts it to 40 ms and drops the big-core push, so the UI and the camera shutter stay quick. Off is still there.'],
       ['Quicker idle refresh rate', 'Adaptive refresh rate goes back to the idle rate 1 s after the last touch by default.'],
       ['Recommended preset', 'Background apps on little cores and Scheduler and governor tuning are on in Recommended, and an update turns them on if they were still off.']
+    ],
+    '2.5.8': [
+      ['Stop app preloading', 'New in Standby drain, off by default: on Xiaomi HyperOS and MIUI the ROM stops preparing apps in the background before you open them. Other ROMs show Skipped.'],
+      ['More logging switches off', 'Disable debug and trace props and Extra logging props off also clear more IMS, radio, Bluetooth snoop, logkit and display driver log switches.'],
+      ['No mobile data in background', 'New in Protected apps, off by default. Apps you pick cannot use mobile data while they are in the background. An app you open uses data as usual, and Wi-Fi is not affected.'],
+      ['Cooler charging on more phones', 'Older Snapdragon phones now use their own thermal levels. Phones without charger levels get the mA value as their charging current limit, which comes back to stock on Revert.'],
+      ['More bypass switches', 'Bypass Charging also tries the charging switches of Google Pixel, wireless charging and more kernels, and the thermal levels of older Snapdragon phones as a current limit.']
+    ],
+    '2.5.9': [
+      ['Smarter defaults', 'Fewer background jobs (Strong), Aggressive Doze (Maximum) and Adaptive refresh rate are on by default. An update turns them on if they still had the old default.'],
+      ['Cooler charging only when warm', 'New option in Cooler charging: hold the current limit only from a temperature you pick, so charging slows down before Bypass Charging pauses it.'],
+      ['Block apps from Top battery use', 'Top battery use now offers Block in background and No mobile data in background for the app you tap. Recent activity offers No mobile data in background too.'],
+      ['Reset usage counters', 'New button on Home, under Top battery use: it clears the battery usage counters of Android, so you can compare drain from a fresh start.'],
+      ['Small fixes', 'Sensors paused for apps during screen-off now skips the pause when the call or audio check cannot be read. The texts of Fewer background jobs and Reduce leftover kernel logging are clearer.']
+    ],
+    '2.6.0': [
+      ['Apply now', 'New button in the bottom bar. Settings that can change live are applied right away, without a reboot: CPU/GPU caps, refresh rate, Heat guard, charging, the keepers and app lists. Turning a cap off restores the stock limits first.'],
+      ['Extra logging props off', 'This feature now also clears MIUI/HyperOS log levels and debug switches, vendor kernel, RIL and modem logging, traced perf, StrictMode and ANR reporting.'],
+      ['Small fixes', 'Adaptive refresh rate no longer drops to an auto 30 Hz idle rate that could blank the screen, the bottom bar text no longer collides with Save, and the Apply now texts are translated in every language.']
     ]
   };
 })();

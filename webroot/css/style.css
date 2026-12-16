@@ -165,6 +165,9 @@ section.grp{scroll-margin-top:72px}
 .wk-blk{margin-top:8px}
 .wk-blk .btn{min-height:0;padding:6px 12px;font-size:13px}
 .wk-blk .kx{font-size:13px;color:var(--on2)}
+.wk-blk .btn,.kp-log .kp-app .btn{margin:0 8px 6px 0}
+.wk-blk .kx,.kp-log .kp-app .kx{display:block;margin-bottom:6px}
+[dir="rtl"] .wk-blk .btn,[dir="rtl"] .kp-log .kp-app .btn{margin:0 0 6px 8px}
 .st.partial{background:rgba(var(--c-mod),var(--ta));color:var(--warn)}
 .st.failed{background:rgba(var(--c-exp),var(--ta));color:var(--bad)}
 .st.pending{background:rgba(var(--c-rom),var(--ta));color:var(--info)}
@@ -244,14 +247,16 @@ textarea:disabled{opacity:.45}
 .hero{background:var(--surf);border-radius:var(--r-card);padding:20px;margin-top:14px}
 .dev{font-size:20px;font-weight:600;line-height:1.1;color:var(--on);overflow-wrap:anywhere}
 .devsub{font-size:14px;color:var(--on2);margin-top:3px;word-break:break-word}
-.stats{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:0;margin-top:18px}
-.stat{display:grid;grid-template-rows:38px auto;align-content:start;min-width:0;padding:0 0 0 16px;border-left:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;gap:0;margin-top:18px}
+.stat{display:grid;grid-template-rows:38px auto;align-content:start;min-width:0;padding:0 0 0 12px;border-left:1px solid var(--line)}
 .stat:first-child{padding-left:0;border-left:0}
-.stat b{display:flex;align-items:flex-end;min-height:38px;font-size:22px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;font-family:ui-monospace,monospace}
-.stat.main b{font-size:34px}
-.stat span{font-size:13px;color:var(--on2);white-space:nowrap;margin-top:4px}
+.stat b{display:flex;align-items:flex-end;min-height:38px;font-size:clamp(17px,5.2vw,22px);font-weight:600;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;font-family:ui-monospace,monospace}
+.stat.main b{font-size:clamp(26px,8.4vw,34px);letter-spacing:-.07em}
+.stat span{font-size:13px;color:var(--on2);line-height:1.25;margin-top:4px}
 .stat b{white-space:nowrap}
-.stat b small{font-size:13px;font-weight:400;color:var(--on2);margin-left:2px;font-family:'Google Sans','Google Sans Text',Roboto,system-ui,sans-serif}
+.stat.main b small{margin-left:-5px}
+@media (min-width:600px){.stats{justify-content:start;column-gap:32px}}
+.stat b small{font-size:13px;font-weight:400;color:var(--on2);margin-left:0;letter-spacing:0;font-family:'Google Sans','Google Sans Text',Roboto,system-ui,sans-serif}
 .summary{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
 .idle{margin-top:14px;font-size:13px;line-height:1.45;color:var(--on2)}
 .idle:empty{display:none}
@@ -311,9 +316,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* action bar + bottom navigation */
 .abar{position:fixed;left:12px;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:20;max-width:736px;margin:0 auto;
-  background:var(--surf3);border:1px solid var(--line);border-radius:var(--r-card);padding:10px 10px 10px 18px;display:flex;align-items:center;gap:8px}
+  background:var(--surf3);border:1px solid var(--line);border-radius:var(--r-card);padding:10px 10px 10px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .abar[hidden]{display:none}
-.dirty{flex:1;font-size:14px;color:var(--warn);min-width:0}
+.dirty{flex:1 1 auto;font-size:14px;color:var(--warn);min-width:120px}
 .dirty.tap{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .chg-list{list-style:none;margin:0;padding:0;max-height:55vh;overflow:auto}
 .chg-list li{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:1px solid var(--line)}
@@ -438,6 +443,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .tb{gap:10px}
   .tb .logo{display:none}
 }
+@media (max-width:640px){
+  .abar{padding:10px}
+  .abar .btn{flex:1 1 auto;min-width:0;white-space:normal}
+  .dirty{flex:1 0 100%}
+}
 @media (max-width:360px){
   .tb{flex-wrap:wrap}
   .tb .logo{display:none}
@@ -446,9 +456,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .nav{padding-left:8px;padding-right:8px}
   .navin{padding:6px}
   .tab svg{width:22px;height:22px}
-  .abar{flex-wrap:wrap;padding:10px}
-  .abar .btn{flex:1 1 auto;min-width:0;white-space:normal}
-  .dirty{flex-basis:100%}
   .btn{font-size:14px;padding:9px 12px}
   .dlg h3{padding:18px 18px 6px;font-size:20px}
   .dlg .body{padding:4px 18px 10px}

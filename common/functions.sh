@@ -102,7 +102,7 @@ cnt_fail() { HC_FAIL=$((HC_FAIL + 1)); }
 
 # ================================================================ runtime props
 # Runtime only (resetprop -n): never written to persistent storage.
-HC_DEBUG_PROPS="persist.vendor.ssr.enable_ramdumps=0 persist.sys.offlinelog.kernel=false persist.sys.offlinelog.logcat=false persist.sys.offlinelog.logcatkernel=false debug.atrace.tags.enableflags=0 persist.traced.enable=0 persist.ims.disableDebugLogs=1 persist.ims.disableQXDMLogs=1 persist.ims.disableIMSLogs=1 persist.ims.enableADBLogs=0 persist.data.qmi.adb_logmask=0 persist.debug.wfd.enable=0 persist.android.strictmode=0 profiler.force_disable_err_rpt=1 profiler.force_disable_ulog=1 libc.debug.malloc=0 vidc.debug.level=0 debug.egl.profiler=0 debug.hwui.skia_tracing_enabled=false debug.hwui.skia_use_perfetto_track_events=false"
+HC_DEBUG_PROPS="persist.vendor.ssr.enable_ramdumps=0 persist.sys.offlinelog.kernel=false persist.sys.offlinelog.logcat=false persist.sys.offlinelog.logcatkernel=false debug.atrace.tags.enableflags=0 persist.traced.enable=0 persist.ims.disableDebugLogs=1 persist.ims.disableQXDMLogs=1 persist.ims.disableIMSLogs=1 persist.ims.enableADBLogs=0 persist.data.qmi.adb_logmask=0 persist.debug.wfd.enable=0 persist.android.strictmode=0 profiler.force_disable_err_rpt=1 profiler.force_disable_ulog=1 libc.debug.malloc=0 vidc.debug.level=0 debug.egl.profiler=0 debug.hwui.skia_tracing_enabled=false debug.hwui.skia_use_perfetto_track_events=false persist.vendor.ims.debug=0 persist.vendor.ims.loglevel=0 persist.vendor.btstack.enable.snooplog=0 persist.radio.adb_log_on=0 persist.vendor.radio.adb_log_on=0"
 HC_BLUR_PROPS="ro.miui.has_real_blur=0 ro.miui.has_blur=0 ro.miui.backdrop_sampling_enabled=0 persist.sys.background_blur_supported=false persist.sysui.miui_blur_enabled=0 ro.surface_flinger.supports_background_blur=0 ro.sf.blurs_are_expensive=1 disableBlurs=1 enable_blurs_on_windows=0"
 
 # hc_props <list> [persist-only] -> number of props set
@@ -114,6 +114,10 @@ hc_props() {
   done
   echo "$_pc"
 }
+
+# Stop app preloading: Xiaomi HyperOS / MIUI props, each one is read by miui-services.jar or miui-framework.jar
+HC_PRELOAD_PROPS="persist.sys.prestart.proc=false persist.sys.prestart.feedback.enable=false persist.sys.preload.enable=false persist.sys.precache.enable=false persist.sys.smartcache.enable=false persist.sys.app_dexfile_preload.enable=false persist.sys.art_startup_class_preload.enable=false persist.sys.spc.proc_restart_enable=false"
+hc_preload_rom() { [ -f /system_ext/framework/miui-services.jar ] || [ -f /system_ext/framework/miui-framework.jar ]; }
 
 # ================================================================ CPU topology
 hc_policy_by_max() { # $1 = min|max
@@ -699,22 +703,35 @@ hc_dt_u32() {
   done
 }
 
-# Charge current limit through the charger thermal level (battery/charge_control_limit)
+# Charge current limit through the charger thermal level: battery/charge_control_limit (newer Qualcomm,
+# MediaTek), else battery/system_temp_level (older Qualcomm, levels in num_system_temp_levels). A kernel
+# with neither gets the charge current limit itself (hc_cc_ma)
 f_charge_cool() {
-  # charge_cool.level: the level the battery keeper holds while charging (mi_thermald and the end of a
-  # charging pause can set a looser one)
-  rm -f "$HC_DATA/charge_cool.level"
+  # charge_cool.level / .node: the level and node the battery keeper holds while charging (mi_thermald and
+  # the end of a charging pause can set a looser one). charge_cool.ma: the same for the mA fallback
+  rm -f "$HC_DATA/charge_cool.level" "$HC_DATA/charge_cool.node" "$HC_DATA/charge_cool.ma"
   _ma=$(num charge_cool 0)
   case "$_ma" in 1) _ma=3000 ;; 2) _ma=2000 ;; 3) _ma=1500 ;; esac
   [ "$_ma" = 0 ] && { st charge_cool off; return; }
   [ "$_ma" -lt 500 ] && _ma=500
   [ "$_ma" -gt 12000 ] && _ma=12000
   _ua=$((_ma * 1000))
-  _n=/sys/class/power_supply/battery/charge_control_limit
-  _mx=$(rd /sys/class/power_supply/battery/charge_control_limit_max)
   cnt_reset
-  case "$_mx" in ''|*[!0-9]*|0) st charge_cool skipped "no charger thermal level (charge_control_limit) on this kernel"; return ;; esac
-  [ -e "$_n" ] || { st charge_cool skipped "no charge_control_limit node"; return; }
+  _B=/sys/class/power_supply/battery
+  # _off: device-tree element k is level k+_off (qti_battery_charger 1, older smb drivers 0)
+  _n=""; _mx=""; _off=1; _nn=charge_control_limit
+  if [ -e "$_B/charge_control_limit" ]; then
+    _mx=$(rd "$_B/charge_control_limit_max")
+    case "$_mx" in ''|*[!0-9]*|0|1) _mx="" ;; *) _n=$_B/charge_control_limit ;; esac
+  fi
+  if [ -z "$_n" ] && [ -e "$_B/system_temp_level" ]; then
+    _mx=$(rd "$_B/num_system_temp_levels")
+    case "$_mx" in ''|*[!0-9]*|0|1) _mx="" ;; *) _n=$_B/system_temp_level; _off=0; _nn=system_temp_level ;; esac
+  fi
+  if [ -z "$_n" ]; then
+    hc_cc_ma "$_ma"
+    return
+  fi
 
   _lv=""; _lua=""; _tbl=""; _how=""
   _cal=$HC_DATA/charge_levels.conf
@@ -739,18 +756,17 @@ f_charge_cool() {
     done
     [ -n "$_lv" ] && _how="calibrated"
   fi
-  # 2) current per level from the device tree (index 0 = no limit)
+  # 2) current per level from the device tree (level 0 = no limit)
   if [ -z "$_lv" ]; then
     # exact property only (not *-step / wireless tables)
     _tf=$(find /proc/device-tree -name 'qcom,thermal-mitigation' 2>/dev/null | head -n 1)
     [ -n "$_tf" ] && _tbl=$(hc_dt_u32 "$_tf")
   fi
   if [ -z "$_lv" ] && [ -n "$_tbl" ]; then
-    # qti_battery_charger: level 0 = no limit, DT element k = level k+1
     _i=0; _last=""; _lastua=""
     for _v in $_tbl; do
-      _l=$((_i + 1))
-      if [ "$_l" -lt "$_mx" ] && [ "$_v" -gt 0 ]; then
+      _l=$((_i + _off))
+      if [ "$_l" -ge 1 ] && [ "$_l" -lt "$_mx" ] && [ "$_v" -gt 0 ]; then
         _last=$_l; _lastua=$_v
         if [ -z "$_lv" ] && [ "$_v" -le "$_ua" ]; then _lv=$_l; _lua=$_v; fi
       fi
@@ -758,25 +774,67 @@ f_charge_cool() {
     done
     # target below every non-zero level: use the lowest level that still charges
     [ -z "$_lv" ] && { _lv=$_last; _lua=$_lastua; }
-    _how="DT table"
+    [ -n "$_lv" ] && _how="DT table"
   fi
   if [ -z "$_lv" ]; then
-    # no table: linear estimate between ~12 A (level 0) and level max-1
-    _lv=$(( (12000 - _ma) * (_mx - 1) / 11500 ))
+    # no table: linear estimate between the top current (level 0: ~12 A, older Qualcomm ~4 A) and level max-1
+    _top=12000; [ "$_off" = 0 ] && _top=4000
+    [ "$_ma" -ge "$_top" ] && _ma=$((_top - 1))
+    _lv=$(( (_top - _ma) * (_mx - 1) / (_top - 500) ))
     [ "$_lv" -lt 1 ] && _lv=1
     _how="estimate - run Calibrate in the WebUI for exact mA"
   fi
-  [ "$_lv" -ge "$_mx" ] && [ -z "$_lua" ] && _lv=$((_mx - 1))
+  [ "$_lv" -ge "$_mx" ] && _lv=$((_mx - 1))
 
   wn "$_n" "$_lv"
   sleep 2
   _rb=$(rd "$_n")
   if [ "$HC_OK" -gt 0 ] && [ "$_rb" != "$_lv" ]; then
-    st charge_cool failed "level $_lv written but reads $_rb (overridden by mi_thermald)"
+    st charge_cool failed "level $_lv written to $_nn but reads $_rb (overridden by the thermal service)"
     return
   fi
   echo "$_lv" > "$HC_DATA/charge_cool.level"
-  fin charge_cool "thermal level $_lv/$_mx${_lua:+ = $((_lua / 1000)) mA} ($_how), held by the battery keeper while charging; mi_thermald may set a stricter level when hot"
+  echo "$_n" > "$HC_DATA/charge_cool.node"
+  fin charge_cool "thermal level $_lv/$_mx ($_nn)${_lua:+ = $((_lua / 1000)) mA} ($_how), held by the battery keeper while charging$(hc_cc_when); the thermal service may set a stricter level when hot"
+}
+# " from N C" when Cooler charging holds its limit only while the battery is warm (charge_cool_temp)
+hc_cc_when() {
+  _w=$(num charge_cool_temp 0)
+  [ "$_w" -gt 0 ] && echo " from $_w C (let go at $((_w - 2)) C)"
+  return 0
+}
+# hc_cc_ma <mA>: no charger level node: the charge current limit itself (mA or uA, as the node reads),
+# only ever lowered (a stock limit already under it stays). node|original|target goes to charge_cool.ma
+# for the battery keeper (a replug can reset it) and for Revert / uninstall
+hc_cc_ma() {
+  _P=/sys/class/power_supply
+  for _c in "$_P/battery/constant_charge_current_max" "$_P/battery/constant_charge_current" \
+            "$_P/main/constant_charge_current_max"; do
+    [ -e "$_c" ] || continue
+    _o=$(rd "$_c"); case "$_o" in ''|*[!0-9]*|0) continue ;; esac
+    # counted per node: a node that refused the value does not make the next one partial
+    cnt_reset
+    if [ "$_o" -gt 100000 ]; then _t=$(($1 * 1000)); _u=1000; else _t=$1; _u=1; fi
+    _cn=${_c#"$_P/"}
+    if [ "$_o" -le "$_t" ]; then
+      cnt_ok
+      fin charge_cool "the charge current limit is already $((_o / _u)) mA ($_cn), at or under $1 mA: left as it is"
+      return
+    fi
+    wn "$_c" "$_t"
+    sleep 1
+    _rb=$(rd "$_c")
+    # the driver may round to its own step: anything under the old value and at most 5% over the target is fine
+    case "$_rb" in ''|*[!0-9]*) _rb=$_o ;; esac
+    if [ "$_rb" -lt "$_o" ] && [ "$_rb" -le $((_t + _t / 20)) ]; then
+      echo "$_c|$_o|$_rb" > "$HC_DATA/charge_cool.ma"
+      fin charge_cool "charge current limit $((_rb / _u)) mA on $_cn (was $((_o / _u)) mA; this kernel has no charger levels), held by the battery keeper while charging$(hc_cc_when)"
+      return
+    fi
+    { echo "$_o" > "$_c"; } 2>/dev/null
+    log "  charge_cool: $_cn did not take $_t (reads $_rb), next node"
+  done
+  st charge_cool skipped "no charger level (charge_control_limit / system_temp_level) and no writable charge current limit on this kernel"
 }
 
 # drop a Doze whitelist entry recorded by <feature> (older builds of the screen-off profile),
@@ -789,7 +847,7 @@ hc_wl_release() {
     restore_feature "$1" "$2"
   fi
 }
-# Adaptive screen-off power profile: a small keeper lowers the big-core and GPU limits and the
+# Screen-off keeper: one small keeper serves the screen-off features (soff_watch.sh)
 hc_soff_pid() {
   _sp=$(cat "$HC_DATA/soff_watch.pid" 2>/dev/null)
   case "$_sp" in ''|*[!0-9]*) return 1 ;; esac
@@ -826,9 +884,9 @@ f_soff_prof() {
   [ -f "$MODDIR/common/radio.sh" ] && . "$MODDIR/common/radio.sh" && { radio_restore; data_restore; }
   # gc_urgent / wake lock left by a GC run that was cut by a reboot or a killed keeper
   [ -f "$MODDIR/common/f2gc.sh" ] && . "$MODDIR/common/f2gc.sh" && gcf_restore restart
-  # one keeper serves the power profile (soff_prof), Wi-Fi keep (wifi_keep), app compaction (x_compact)
+  # one keeper serves Wi-Fi keep (wifi_keep), app compaction (x_compact)
   # Location / Bluetooth off (soff_radio) and mobile data / NFC off (soff_data)
-  _prof=0; on soff_prof && _prof=1
+  _prof=0
   _wfk=0; on wifi_keep && _wfk=1
   _cmp=0; on x_compact && _cmp=1
   _rad=0; on soff_radio && _rad=1
@@ -849,7 +907,6 @@ f_soff_prof() {
   for _p in $(grep "^soff_prof|wl|" "$HC_ROMBAK" 2>/dev/null | cut -d'|' -f4); do hc_wl_release soff_prof "$_p"; done
   rm -f "$HC_DATA/soff_watch.state" "$HC_DATA/compact.state"
   [ "$_gcf" = 0 ] && rm -f "$HC_DATA/f2fs_gc.state"
-  [ "$_prof" = 0 ] && st soff_prof off
   [ "$_wfk" = 0 ] && st wifi_keep off
   [ "$_cmp" = 0 ] && st x_compact off
   [ "$_rad" = 0 ] && st soff_radio off
@@ -871,22 +928,6 @@ f_soff_prof() {
   fi
   [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
   _sc=30; _sg=1; _sb=1; _st=0; _cc=0
-  if [ "$_prof" = 1 ]; then
-    _sc=$(rng soff_cpu 30 30 90); [ "$_sc" = 0 ] && _sc=30
-    _sg=$(cfg soff_gpu 1); _sb=$(cfg soff_boost 1)
-    # Big-core cap % (same rules as f_cpu_cap): the keeper puts the CPU limit back to it, never to a
-    # value read while thermal limits were active
-    _cc=$(num cpu_cap 0)
-    case "$_cc" in 1) _cc=95 ;; 2) _cc=88 ;; 3) _cc=80 ;; esac
-    [ "$_cc" != 0 ] && [ "$_cc" -lt 40 ] && _cc=40
-    [ "$_cc" -ge 100 ] && _cc=0
-    _st=0; on input_boost_off || _st=$_sb
-    if ! ls -d /sys/devices/system/cpu/cpufreq/policy* >/dev/null 2>&1; then
-      st soff_prof skipped "no cpufreq policies"
-      _prof=0
-      [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
-    fi
-  fi
   if [ "$_wfk" = 1 ]; then
     command -v svc >/dev/null 2>&1 && command -v cmd >/dev/null 2>&1 || {
       st wifi_keep skipped "no svc/cmd command on this Android"
@@ -958,24 +999,20 @@ f_soff_prof() {
   _i=0
   while [ "$_i" -lt 5 ] && ! hc_soff_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
   if _sp=$(hc_soff_pid); then
-    if [ "$_prof" = 1 ]; then
-      _w="big cores ${_sc}%$([ "$_sg" = 1 ] && echo ", GPU lowest")$([ "$_sb" = 1 ] && echo ", boosts off") while the screen is off, rechecked every 60 s"
-      st soff_prof applied "$_w (keeper pid $_sp, screen via screen events, fallback ${_bl:-dumpsys power})"
-    fi
-    [ "$_wfk" = 1 ] && st wifi_keep applied "Wi-Fi turned back on when the ROM switches it off while the screen is off, seen at once through Wi-Fi link events, timer every 60 s (keeper pid $_sp, shared with the screen-off profile; Wi-Fi you switch off yourself stays off)"
+    [ "$_wfk" = 1 ] && st wifi_keep applied "Wi-Fi turned back on when the ROM switches it off while the screen is off, seen at once through Wi-Fi link events, timer every 60 s (keeper pid $_sp, shared with the other screen-off features; Wi-Fi you switch off yourself stays off)"
     if [ "$_dat" = 1 ]; then
       _dwh="mobile data and NFC"; [ "$_dnfc" = 0 ] && _dwh="mobile data"; [ "$_dmob" = 0 ] && _dwh="NFC"
-      st soff_data applied "$_dwh switched off after ${_dmin} min of screen-off and back on when the screen turns on; mobile data waits during calls, audio and tethering (keeper pid $_sp, shared with the screen-off profile)"
+      st soff_data applied "$_dwh switched off after ${_dmin} min of screen-off and back on when the screen turns on; mobile data waits during calls, audio and tethering (keeper pid $_sp, shared with the other screen-off features)"
     fi
-    [ "$_rad" = 1 ] && st soff_radio applied "Location$([ "$_rbt" = 1 ] && echo " and Bluetooth") switched off after ${_rmin} min of screen-off and back on when the screen turns on; if a switch is still on, it is retried every 5 min (keeper pid $_sp, shared with the screen-off profile)"
+    [ "$_rad" = 1 ] && st soff_radio applied "Location$([ "$_rbt" = 1 ] && echo " and Bluetooth") switched off after ${_rmin} min of screen-off and back on when the screen turns on; if a switch is still on, it is retried every 5 min (keeper pid $_sp, shared with the other screen-off features)"
     if [ "$_gcf" = 1 ]; then
       _gw="F2FS garbage collection (gc_urgent, up to 7 min) when the screen was off 10 min, once a week, when unusable space is at least ${_gcb} GB; no charger needed (30% battery when not charging); battery under $((_gcm - 5)) C to start, stops at ${_gcm} C, under 20% battery or when the screen turns on"
-      st f2fs_gc applied "$_gw$([ "$_gct" = 1 ] && echo ", fstrim at most weekly") (keeper pid $_sp, shared with the screen-off profile)"
+      st f2fs_gc applied "$_gw$([ "$_gct" = 1 ] && echo ", fstrim at most weekly") (keeper pid $_sp, shared with the other screen-off features)"
     fi
-    [ "$_dxf" = 1 ] && st x_dexopt_auto applied "apps optimized (dex2oat $_dxm, 1 at a time, no force recompile) when the screen was off 10 min, once a week; battery under 40 C to start, stops at 45 C, under 15% battery or when the screen turns on; charger not needed, but without one the battery must be at least 40% (keeper pid $_sp, shared with the screen-off profile)"
+    [ "$_dxf" = 1 ] && st x_dexopt_auto applied "apps optimized (dex2oat $_dxm, 1 at a time, no force recompile) when the screen was off 10 min, once a week; battery under 40 C to start, stops at 45 C, under 15% battery or when the screen turns on; charger not needed, but without one the battery must be at least 40% (keeper pid $_sp, shared with the other screen-off features)"
     if [ "$_hib" = 1 ]; then
       _hbm=stopped; [ "$(cfg hibernate_mode stop)" = kill ] && _hbm="background processes closed"
-      st hibernate applied "apps running in the background (user apps and preinstalled apps with a launcher icon) $_hbm $(cfg hibernate_min 5) min after the screen goes off, once per screen-off, not while charging; Protected apps, default and bound apps, alarm clocks and apps still in use are skipped (keeper pid $_sp, shared with the screen-off profile)"
+      st hibernate applied "apps running in the background (user apps and preinstalled apps with a launcher icon) $_hbm $(cfg hibernate_min 5) min after the screen goes off, once per screen-off, not while charging; Protected apps, default and bound apps, alarm clocks and apps still in use are skipped (keeper pid $_sp, shared with the other screen-off features)"
     fi
     [ "$_wlh" = 1 ] && st wl_hunt applied "after $(cfg wl_hunt_min 10) min of screen-off (on battery), an app holding a wake lock for that long loses it until the screen turns on; music, calls, protected, default and bound apps never (keeper pid $_sp, checks at most every 10 min while the phone is awake anyway)"
     [ "$_sns" = 1 ] && st soff_sensors applied "after ${_snm} min of screen-off, user apps that still listen to sensors (step, motion, light...) get no sensor events until the screen turns on; calls, audio, foreground services and Protected apps never (keeper pid $_sp, one look per screen-off period)"
@@ -984,11 +1021,10 @@ f_soff_prof() {
       _drw="drain of each screen-off period of 30 min or more (not charging) in Recent activity"
       [ "$(cfg drain_alert_notify 1)" = 0 ] || _drw="$_drw, notification at $(cfg drain_alert_rate 1.5)%/h or more (1 h or more, 2% or more lost)"
       [ "$(cfg drain_cause 1)" = 0 ] || _drw="$_drw; user app with $(cfg drain_cause_min 10) min or more of wake locks named when the drain was 1%/h or more (battery stats read at screen-off and, then, at screen-on)"
-      st drain_alert applied "$_drw (keeper pid $_sp, shared with the screen-off profile)"
+      st drain_alert applied "$_drw (keeper pid $_sp, shared with the other screen-off features)"
     fi
-    [ "$_cmp" = 1 ] && st x_compact applied "background apps compacted 90 s after the screen goes off when free RAM is under 30% (keeper pid $_sp, shared with the screen-off profile, at most every 20 min)"
+    [ "$_cmp" = 1 ] && st x_compact applied "background apps compacted 90 s after the screen goes off when free RAM is under 30% (keeper pid $_sp, shared with the other screen-off features, at most every 20 min)"
   else
-    [ "$_prof" = 1 ] && st soff_prof failed "keeper did not start"
     [ "$_wfk" = 1 ] && st wifi_keep failed "keeper did not start"
     [ "$_rad" = 1 ] && st soff_radio failed "keeper did not start"
     [ "$_dat" = 1 ] && st soff_data failed "keeper did not start"
@@ -1476,6 +1512,54 @@ f_bg_block() {
   fin bg_block "$_d" "$_d"
 }
 
+# Background data per app: Android's own "Background data" switch (netpolicy restrict-background list).
+# Mobile data and metered Wi-Fi only, and only while the app is in the background: an open app (or one
+# playing in the foreground) uses data as usual, unmetered Wi-Fi is never touched. Android keeps the
+# list across reboots, so each uid HyperCool added is recorded and taken off again by Revert / uninstall
+f_bg_data() {
+  _list=$(cfg bg_data_pkgs "")
+  if ! on bg_data || [ -z "$_list" ]; then
+    restore_feature bg_data
+    if on bg_data; then st bg_data off "no apps picked"; else st bg_data off; fi
+    return
+  fi
+  _nl=restrict-background-blacklist
+  _h=$(cmd netpolicy help </dev/null 2>&1)
+  case "$_h" in
+    *restrict-background-denylist*) _nl=restrict-background-denylist ;;
+    *restrict-background-blacklist*) ;;
+    *) st bg_data skipped "this Android has no per-app background data list (cmd netpolicy)"; return ;;
+  esac
+  cnt_reset
+  prune_pkgs bg_data "$_list"
+  HC_PROTECTED="$(hc_default_apps)$(hc_bound_apps)$(on protect_apps && cfg protect_pkgs ""),$HC_BGB_NEVER"
+  _uids=$(cmd package list packages -U </dev/null 2>/dev/null)
+  _cur=" $(cmd netpolicy list "$_nl" </dev/null 2>/dev/null | tr -c '0-9' ' ') "
+  _n=0; _al=0; _sk=0; _miss=0
+  for _p in $(echo "$_list" | tr ',' ' '); do
+    valid_pkg "$_p" || continue
+    _u=$(echo "$_uids" | sed -n "s/^package:$_p uid:\([0-9]*\).*/\1/p" | head -n 1)
+    if [ -z "$_u" ]; then _miss=$((_miss + 1)); continue; fi
+    if hc_is_protected "$_p"; then restore_feature bg_data "$_p"; _sk=$((_sk + 1)); continue; fi
+    # system uids (Android, phone, Bluetooth...) are shared by many packages: never
+    if [ "$_u" -lt 10000 ]; then _sk=$((_sk + 1)); continue; fi
+    # reinstalled under another uid: the old entry goes first
+    _ru=$(grep "^bg_data|netbg|[0-9]*|$_p|" "$HC_ROMBAK" 2>/dev/null | cut -d'|' -f3 | head -n 1)
+    [ -n "$_ru" ] && [ "$_ru" != "$_u" ] && { restore_feature bg_data "$_p"; _cur=$(echo "$_cur" | sed "s/ $_ru / /"); }
+    case "$_cur" in *" $_u "*)
+      # on the list already: ours from an earlier boot, or set by you in the app settings (left as it is)
+      _al=$((_al + 1)); cnt_ok; continue ;;
+    esac
+    cmd netpolicy add "$_nl" "$_u" </dev/null >/dev/null 2>&1
+    case " $(cmd netpolicy list "$_nl" </dev/null 2>/dev/null | tr -c '0-9' ' ') " in
+      *" $_u "*) rec bg_data netbg "$_u" "$_p"; _cur="$_cur$_u "; _n=$((_n + 1)); cnt_ok ;;
+      *) cnt_fail; log "  bg_data: $_p ($_u) not taken" ;;
+    esac
+  done
+  _d="$_n apps without background mobile data, $_al already, $_sk protected or system skipped, $_miss not installed"
+  fin bg_data "$_d" "$_d"
+}
+
 # ================================================================ ROM: HyperOS
 
 f_app_freezer() {
@@ -1605,7 +1689,7 @@ f_gms_doze_verify() {
   else
     _d="GMS still in the system whitelist (sys-whitelist rejected, overlay not mounted)"; _state=failed
   fi
-  sed -i "/^gms_doze=/d" "$HC_STATUS"
+  sed -i "/^gms_doze=/d" "${HC_STATUS_OUT:-$HC_STATUS}"
   st gms_doze "$_state" "$_d"
 }
 
@@ -1963,6 +2047,28 @@ hc_rr_app_prep() {
   [ -n "$_aml" ] && _ah=$(hc_near "$_ah" $_aml)
   echo "$_ah"
 }
+# Adaptive refresh rate right after boot: the keeper is killed at shutdown and leaves the idle rate in the
+# settings, so the screen would stay at the idle rate until the apply (boot + apply delay). Started at
+# boot_completed with the rates of the last boot (rr_watch.state); f_rr_adapt restarts it with the
+# current settings later. Nothing happens without a state of an adaptive keeper from the last boot.
+hc_rr_early() {
+  on rr_adapt || return 0
+  hc_rr_pid >/dev/null && return 0
+  _st=$(cat "$HC_DATA/rr_watch.state" 2>/dev/null)
+  case "$_st" in *mode=adapt*) ;; *) return 0 ;; esac
+  _ea=$(echo "$_st" | sed -n 's/.* active=\([0-9]*\) .*/\1/p')
+  _ei=$(echo "$_st" | sed -n 's/.* idle=\([0-9]*\) .*/\1/p')
+  _eh=$(echo "$_st" | sed -n 's/.* hold=\([0-9]*\)s.*/\1/p')
+  _em=$(echo "$_st" | sed -n 's/.* miui=\([01]\).*/\1/p')
+  case "$_ea$_ei$_eh$_em" in ''|*[!0-9]*) return 0 ;; esac
+  # 30 Hz idle can blank some panels: a state from a build before this fix must not bring
+  # it back before the boot apply. An explicit 30 in the settings is still kept.
+  if [ "$_ei" = 30 ] && [ "$(cfg rr_idle 0)" = 0 ]; then _ei=60; fi
+  [ -n "$_ea" ] && [ -n "$_ei" ] && [ -n "$_eh" ] && [ -n "$_em" ] && [ "$_ei" -lt "$_ea" ] || return 0
+  command -v getevent >/dev/null 2>&1 && command -v mkfifo >/dev/null 2>&1 || return 0
+  nohup sh "$MODDIR/common/rr_watch.sh" "$_ea" "$_ei" "$_eh" "$_em" 0 adapt >/dev/null 2>&1 &
+  log "rr_adapt: keeper started at boot with the last boot's rates ($_ea Hz on touch, $_ei Hz idle)"
+}
 f_rr_adapt() {
   # an old touch-only keeper puts the active rate back when it stops
   if _rq=$(hc_rr_pid); then
@@ -1982,12 +2088,25 @@ f_rr_adapt() {
   if [ -n "$_ml" ]; then
     _max_mode=${_ml##* }; _min_mode=${_ml%% *}
     [ "$_mx" = 0 ] && _mx=$_max_mode
-    [ "$_mn" = 0 ] && _mn=$_min_mode
+    if [ "$_mn" = 0 ]; then
+      # Auto idle: the panel minimum, except a 30 Hz minimum. Forcing the panel to 30 Hz can blank
+      # the screen on some panels with a 30 Hz mode, so take the next panel mode up; 30 Hz stays
+      # available as an explicit choice.
+      if [ "$_min_mode" = 30 ]; then
+        _mn=$_min_mode
+        # shellcheck disable=SC2086
+        for _m in $_ml; do
+          [ "$_m" -gt 30 ] && { _mn=$_m; break; }
+        done
+      else
+        _mn=$_min_mode
+      fi
+    fi
     # shellcheck disable=SC2086
     _mx=$(hc_near "$_mx" $_ml); _mn=$(hc_near "$_mn" $_ml)
   else
     [ "$_mx" = 0 ] && _mx=90
-    [ "$_mn" = 0 ] && _mn=30
+    [ "$_mn" = 0 ] && _mn=60
   fi
   if [ "$_mn" -ge "$_mx" ]; then
     restore_feature rr_adapt
@@ -2184,11 +2303,14 @@ hc_batp_nodes() {
             bypass:/sys/class/qcom-battery/batt_protect_en bypass:/sys/class/battchg_ext/charge_disable \
             bypass:/sys/class/asuslib/charger_limit_en bypass:/sys/devices/platform/lge-unified-nodes/charging_completed \
             bypass:/sys/kernel/debug/google_charger/chg_suspend bypass:/sys/module/qpnp_adaptive_charge/parameters/blocking \
+            bypass:/sys/class/power_supply/maxfg/offmode_charger bypass:/sys/class/power_supply/idt/pin_enabled \
+            $(for _g in /sys/module/pm*_charger/parameters/disabled /sys/class/power_supply/battery/device/*stop_charging; do [ -e "$_g" ] && printf 'bypass:%s ' "$_g"; done) \
             cut:/sys/class/asuslib/charging_suspend_en cut:/sys/kernel/debug/google_charger/input_suspend \
             cut:/sys/class/power_supply/battery/input_suspend \
             limit:/sys/class/power_supply/battery/constant_charge_current limit:/sys/class/power_supply/battery/fast_charge_current \
             limit:/sys/class/power_supply/battery/thermal_input_current limit:/sys/class/power_supply/battery/charge_control_limit \
-            limit:/sys/class/power_supply/charger/charge_control_limit limit:/sys/class/power_supply/battery/siop_level \
+            limit:/sys/class/power_supply/charger/charge_control_limit limit:/sys/class/power_supply/battery/system_temp_level \
+            limit:/sys/class/power_supply/battery/siop_level \
             reg:/sys/class/qcom-battery/mtbf_current \
             cut:/sys/class/qcom-battery/input_suspend cut:/proc/mtk_battery_cmd/en_power_path \
             cut:/sys/class/power_supply/battery/battery_input_suspend \
@@ -2263,7 +2385,7 @@ f_bat_watch() {
     st night_saver off
   fi
   # Cooler charging: its level is held by this keeper while a charger is connected
-  _ccl=0; [ -s "$HC_DATA/charge_cool.level" ] && _ccl=1
+  _ccl=0; { [ -s "$HC_DATA/charge_cool.level" ] || [ -s "$HC_DATA/charge_cool.ma" ]; } && _ccl=1
   [ "$_bp$_bh$_bw$_lbo$_ccl" = 00000 ] && [ "$_nsv" = 0 ] && return 0
   _bwc=$(cfg temp_warn_cause 1); [ "$_bwc" = 0 ] || _bwc=1
   _bwr=$(cfg temp_warn_rise 0); [ "$_bwr" = 1 ] || _bwr=0
