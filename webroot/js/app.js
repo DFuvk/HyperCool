@@ -2240,7 +2240,7 @@
       if (+f[5]) sk.push(f[5] + ' with an unknown state');
       var h = '<p><b>' + pk.length + '</b> ' + (pk.length === 1 ? 'app' : 'apps') + (kill ? ' closed in the background.' : ' stopped until you open them.') + '</p>' +
         (pk.length ? '<p>' + pk.map(function (p) { return esc(lb[p] || p); }).join(', ') + '</p>' : '<p>Nothing else was running in the background.</p>') +
-        (sk.length ? '<p class="wk-n">Left alone: ' + esc(sk.join(', ')) + '.</p>' : '') +
+        (sk.length ? '<p class="wk-n">Left alone: ' + esc(sk.map(HC.t).join(', ')) + '.</p>' : '') +
         (+f[6] ? '<p class="wk-n">' + esc(f[6]) + ' could not be stopped.</p>' : '');
       modal('Hibernate apps now', h, [{ label: 'Close' }]);
       try { loadKeepers(true); } catch (x) { }
@@ -2272,7 +2272,7 @@
       if (+f[2]) sk.push(f[2] + ' protected or default');
       if (+f[3]) sk.push(f[3] + ' in use');
       if (+f[4]) sk.push(f[4] + ' with an alarm');
-      var left = (sk.length ? '<p class="wk-n">Left alone: ' + esc(sk.join(', ')) + '.</p>' : '');
+      var left = (sk.length ? '<p class="wk-n">Left alone: ' + esc(sk.map(HC.t).join(', ')) + '.</p>' : '');
       if (!pk.length) {
         modal('Nothing to hibernate', '<p>No app is running in the background right now, apart from the ones that are always left alone.</p>' + left, [{ label: 'Close' }]);
         return;
