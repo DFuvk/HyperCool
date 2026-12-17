@@ -1135,6 +1135,7 @@
   "Hibernate {0} apps?": "{0} uygulama uyutulsun mu?",
   "Left alone: {0}.": "Atlananlar: {0}.",
   "{0} protected or default": "korunan veya varsayılan ({0})",
+  "{0}, not in use": "{0}, kullanımda değil",
   "{0} in use": "kullanımda ({0})",
   "{0} with an alarm": "alarmı kurulu ({0})",
   "{0} with an unknown state": "durumu bilinmeyen ({0})",
