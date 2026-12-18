@@ -10,19 +10,50 @@
 #   art.sh poll     state for the WebUI
 export PATH=/system/bin:/system/xbin:/vendor/bin:/data/adb/ksu/bin:/data/adb/magisk:"$PATH"
 
-HC_DATA=/data/adb/hypercool
+HC_DATA=${HC_DATA:-/data/adb/hypercool}
+MODDIR=${MODDIR:-/data/adb/modules/hypercool}
 D=$HC_DATA/art
 C=$HC_DATA/art.caps
-B=/sys/class/power_supply/battery
+B=${HC_BAT:-/sys/class/power_supply/battery}
+POWER=${HC_POWER:-/sys/power}
+DATA_MNT=${HC_DATA_MNT:-/data}
 WL=hypercool_art
 # same limits as the Optimize apps run (common/dexopt.sh): start under 45.0 C, stop at 48.0 C (tenths of a degree)
 T_START=450
 T_STOP=480
 BAT_MIN=15
 FREE_MIN_KB=1048576
-MAX_SEC=10800
+MAX_SEC=${HC_ART_MAX_SEC:-10800}
+POLL=${HC_ART_POLL:-5}
 
 num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
+
+# ------------------------------------------------------------------- activity log
+fmt_dur() { # seconds -> "12 s" / "2 min" / "3 hours"
+  _fd=$1
+  case "$_fd" in ''|*[!0-9]*) _fd=0 ;; esac
+  if [ "$_fd" -lt 60 ]; then echo "${_fd} s"
+  elif [ "$_fd" -lt 3600 ]; then echo "$(( (_fd + 30) / 60 )) min"
+  else echo "$(( _fd / 3600 )) hours"; fi
+}
+why_txt() { # state reason -> human text
+  case "$1" in
+    battery) echo "battery low or not charging" ;;
+    storage) echo "less than 1 GB free storage" ;;
+    hot) echo "battery too warm" ;;
+    timeout) echo "3-hour limit reached" ;;
+    user) echo "stopped by you" ;;
+    killed) echo "interrupted" ;;
+    '') echo "stopped" ;;
+    *) echo "$1" ;;
+  esac
+}
+# exactly one Recent activity line per run; a missing klog.sh never breaks the run
+alog() { # $1 action, $2 result
+  [ -f "$MODDIR/common/klog.sh" ] || return 0
+  HC_DATA=${HC_DATA:-/data/adb/hypercool} . "$MODDIR/common/klog.sh"
+  klog tools "$1" "$2"
+}
 
 alive() {
   _p=$(cat "$D/pid" 2>/dev/null)
@@ -138,7 +169,7 @@ check() { # $1 = temperature limit
   if [ "$_c" -le "$BAT_MIN" ]; then
     case "$_s" in Charging|Full) ;; *) REASON=battery; return 1 ;; esac
   fi
-  _a=$(df -k /data 2>/dev/null | tail -n 1 | awk '{print $(NF-2)}')
+  _a=$(df -k "$DATA_MNT" 2>/dev/null | tail -n 1 | awk '{print $(NF-2)}')
   num "$_a" && [ "$_a" -ge "$FREE_MIN_KB" ] || { REASON=storage; return 1; }
   _t=$(cat $B/temp 2>/dev/null)
   num "${_t#-}" && [ "$_t" -lt "$1" ] || { REASON=hot; return 1; }
@@ -146,17 +177,24 @@ check() { # $1 = temperature limit
 }
 
 REASON=""
-if ! check "$T_START"; then PHASE=stopped; wstate "$(date +%s)" "$REASON"; exit 0; fi
+if ! check "$T_START"; then
+  PHASE=stopped; wstate "$(date +%s)" "$REASON"
+  alog "Android optimizer stopped" "$(why_txt "$REASON") (elapsed 0 s)"
+  exit 0
+fi
 
 echo $$ > "$D/pid"
 wstate "" ""
-if [ -w /sys/power/wake_lock ]; then echo "$WL 21600000000000" > /sys/power/wake_lock 2>/dev/null; fi
+if [ -w "$POWER/wake_lock" ]; then echo "$WL 21600000000000" > "$POWER/wake_lock" 2>/dev/null; fi
 
 # shellcheck disable=SC2329
 cleanup() {
   [ -n "$CP" ] && killtree "$CP"
-  [ -w /sys/power/wake_unlock ] && echo "$WL" > /sys/power/wake_unlock 2>/dev/null
-  if [ "$PHASE" = running ]; then PHASE=stopped; wstate "$(date +%s)" killed; fi
+  [ -w "$POWER/wake_unlock" ] && echo "$WL" > "$POWER/wake_unlock" 2>/dev/null
+  if [ "$PHASE" = running ]; then
+    PHASE=stopped; wstate "$(date +%s)" killed
+    alog "Android optimizer stopped" "interrupted (elapsed $(fmt_dur $(( $(date +%s) - START ))))"
+  fi
   rm -f "$D/pid"
 }
 trap cleanup EXIT
@@ -180,7 +218,7 @@ CP=$!
 
 STOPPED=0
 while kill -0 "$CP" 2>/dev/null; do
-  sleep 5
+  sleep "$POLL"
   if [ -e "$D/stop" ]; then STOPPED=1; break; fi
   if ! check "$T_STOP"; then : > "$D/stop"; echo "$REASON" > "$D/reason"; STOPPED=1; break; fi
   if [ $(( $(date +%s) - START )) -ge "$MAX_SEC" ]; then : > "$D/stop"; echo timeout > "$D/reason"; STOPPED=1; break; fi
@@ -190,7 +228,10 @@ if [ "$STOPPED" = 1 ]; then
   killtree "$CP"
   cmd package cancel-bg-dexopt-job </dev/null >/dev/null 2>&1
   sleep 1
-  PHASE=stopped; wstate "$(date +%s)" "$(cat "$D/reason" 2>/dev/null)"
+  END=$(date +%s)
+  _rsn=$(cat "$D/reason" 2>/dev/null)
+  PHASE=stopped; wstate "$END" "$_rsn"
+  alog "Android optimizer stopped" "$(why_txt "$_rsn") (elapsed $(fmt_dur $((END - START))))"
   CP=""
   exit 0
 fi
@@ -199,6 +240,14 @@ wait "$CP" 2>/dev/null
 CP=""
 RC=$(cat "$D/rc" 2>/dev/null)
 num "$RC" || RC=1
-if [ "$RC" -eq 0 ]; then PHASE=done; wstate "$(date +%s)" ""
-else PHASE=failed; wstate "$(date +%s)" "$(head -n 1 "$D/out" 2>/dev/null | tr -d '\r|' | cut -c1-120)"; fi
+END=$(date +%s)
+if [ "$RC" -eq 0 ]; then
+  PHASE=done; wstate "$END" ""
+  alog "Android optimizer" "Finished in $(fmt_dur $((END - START)))"
+else
+  PHASE=failed; wstate "$END" "$(head -n 1 "$D/out" 2>/dev/null | tr -d '\r|' | cut -c1-120)"
+  _rsn=$(sed -n 's/^reason=//p' "$D/state" 2>/dev/null | tail -n 1)
+  [ -n "$_rsn" ] || _rsn=failed
+  alog "Android optimizer failed" "$_rsn"
+fi
 exit 0
