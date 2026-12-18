@@ -1128,6 +1128,7 @@
   "This ROM has no such job": "Cette ROM n'a pas cette tâche",
   "Stopping. Android may finish the app it is compiling.": "Arrêt en cours. Android peut finir l'app en cours de compilation.",
   "Run Android's optimizer now?": "Lancer l'optimiseur d'Android maintenant ?",
+  "Warning: this runs a background process and uses extra battery until it ends.": "Avertissement : cela lance un processus en arrière-plan et consomme de la batterie en plus jusqu'à la fin.",
   "Starts the same dexopt job Android runs by itself while the phone is idle and charging. It compiles only the apps Android thinks need it, so it can be short or take a long time, and the phone can get warm. HyperCool stops it at 48°C, at 15% battery without a charger, under 1 GB free storage or after 3 hours. Stop ends it early, and Android may finish the app it is compiling.": "Lance la même tâche dexopt qu'Android exécute seul quand le téléphone est au repos et en charge. Elle ne compile que les apps qu'Android juge nécessaires : elle peut être courte ou longue, et le téléphone peut chauffer. HyperCool l'arrête à 48°C, à 15 % de batterie sans chargeur, sous 1 Go d'espace libre ou après 3 heures. Arrêter la termine plus tôt, et Android peut finir l'app en cours de compilation.",
   "Run": "Lancer",
   "Optimizer started": "Optimiseur lancé",

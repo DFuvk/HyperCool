@@ -3730,7 +3730,8 @@
     if (!HAS_KSU) return;
     modal('Run Android\'s optimizer now?',
       'Starts the same dexopt job Android runs by itself while the phone is idle and charging. It compiles only the apps Android thinks need it, so it can be short or take a long time, and the phone can get warm. ' +
-      'HyperCool stops it at 48\u00B0C, at 15% battery without a charger, under 1 GB free storage or after 3 hours. Stop ends it early, and Android may finish the app it is compiling.', [
+      'HyperCool stops it at 48\u00B0C, at 15% battery without a charger, under 1 GB free storage or after 3 hours. Stop ends it early, and Android may finish the app it is compiling.<br><br>' +
+      '<span style="color:var(--warn)">Warning: this runs a background process and uses extra battery until it ends.</span>', [
       { label: 'Cancel' },
       { label: 'Run', primary: true, fn: function () {
         art.busy = true; artLock();

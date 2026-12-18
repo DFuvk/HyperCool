@@ -1128,6 +1128,7 @@
   "This ROM has no such job": "В этой прошивке нет такой задачи",
   "Stopping. Android may finish the app it is compiling.": "Остановка. Android может закончить приложение, которое сейчас компилирует.",
   "Run Android's optimizer now?": "Запустить оптимизатор Android сейчас?",
+  "Warning: this runs a background process and uses extra battery until it ends.": "Предупреждение: это запускает фоновый процесс, который расходует дополнительный заряд батареи до завершения.",
   "Starts the same dexopt job Android runs by itself while the phone is idle and charging. It compiles only the apps Android thinks need it, so it can be short or take a long time, and the phone can get warm. HyperCool stops it at 48°C, at 15% battery without a charger, under 1 GB free storage or after 3 hours. Stop ends it early, and Android may finish the app it is compiling.": "Запускает ту же задачу dexopt, которую Android выполняет сам, когда телефон простаивает и заряжается. Компилируются только приложения, которым это нужно по мнению Android, поэтому задача может быть короткой или долгой, а телефон может нагреться. HyperCool останавливает её при 48°C, при 15% заряда без зарядного устройства, при менее 1 ГБ свободного места или через 3 часа. «Стоп» завершает её раньше, а Android может доделать приложение, которое компилирует.",
   "Run": "Запустить",
   "Optimizer started": "Оптимизатор запущен",

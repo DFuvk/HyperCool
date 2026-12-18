@@ -1128,6 +1128,7 @@
   "This ROM has no such job": "Bu ROM'da böyle bir iş yok",
   "Stopping. Android may finish the app it is compiling.": "Durduruluyor. Android derlediği uygulamayı bitirebilir.",
   "Run Android's optimizer now?": "Android iyileştiricisi şimdi çalıştırılsın mı?",
+  "Warning: this runs a background process and uses extra battery until it ends.": "Uyarı: Bu, arka planda bir işlem çalıştırır ve bitene kadar ek pil tüketir.",
   "Starts the same dexopt job Android runs by itself while the phone is idle and charging. It compiles only the apps Android thinks need it, so it can be short or take a long time, and the phone can get warm. HyperCool stops it at 48°C, at 15% battery without a charger, under 1 GB free storage or after 3 hours. Stop ends it early, and Android may finish the app it is compiling.": "Telefon boştayken ve şarj olurken Android'in kendiliğinden çalıştırdığı dexopt işini başlatır. Yalnızca Android'in gerekli bulduğu uygulamaları derler; kısa sürebilir ya da uzun sürebilir, telefon ısınabilir. HyperCool bunu 48°C'de, şarj aleti yokken %15 pilde, 1 GB'ın altında boş alanda veya 3 saat sonra durdurur. Durdur onu erken bitirir; Android derlediği uygulamayı tamamlayabilir.",
   "Run": "Çalıştır",
   "Optimizer started": "İyileştirici başlatıldı",
