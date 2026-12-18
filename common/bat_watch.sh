@@ -447,6 +447,15 @@ sc_new() { [ -e "$SCN" ] && [ ! -f "$SCF" ] && [ "$HOW" != cut ]; }
 # check on this phone twice (batp.scbad counts); where smart_chg does not hold, night_charging is used
 SCB=$HC_DATA/batp.scbad
 sc_first() { [ -e "$SCN" ] && [ "$(cat "$SCB" 2>/dev/null)" != 2 ] && [ "$HOW" != cut ] && case "$BAD" in *" $SCN "*) false ;; *) true ;; esac; }
+# Xiaomi under NCL%: smart_chg is always the switch, whatever an earlier check or a remembered switch
+# (mtbf_current) says; given up for this boot only after 3 misses in pause_tick (SCMISS)
+SCMISS=0
+sc_low() {
+  case "$HOW" in auto|bypass) ;; *) return 1 ;; esac
+  [ -e "$SCN" ] && [ "$SCMISS" -lt 3 ] || return 1
+  _sl=$(level) || return 1
+  [ "$_sl" -lt "$NCL" ]
+}
 bootid() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
 # a switch other than the input cut is there on this phone
 alt_sw() { for _an in $(cands 0 | awk -F'|' '$1 != "cut" { print $2 }'); do [ -e "$_an" ] && return 0; done; return 1; }
@@ -506,6 +515,12 @@ known_on() {
 pause_on() {
   echo "$NODES" | while IFS='|' read -r _ki _n _nv _pv; do [ -e "$_n" ] && echo x; done | grep -q x || return 1
   KF=$NODEF; gate && KF=$NODEL
+  if sc_low; then
+    KF=$NODEL; BAD=$(echo "$BAD" | sed "s# $SCN # #")
+    echo "bypass|$SCN|ok|$HOW|3|$(uname -r 2>/dev/null)" > "$KF"
+    known_on "$1" && return 0
+    KF=$NODEF; gate && KF=$NODEL
+  fi
   known_on "$1" && return 0
   # the full check found only a cut (Auto tries the bypass switches first): no bypass for games
   [ "${1:-0}" = 1 ] && [ "$HOW" != cut ] && known && [ "$_rk" = cut ] && return 2
@@ -711,6 +726,7 @@ pause_tick() {
       if [ "$PKIND" = reg ]; then :; elif no_charge || [ $((_now - PSINCE)) -lt 10 ]; then PMISS=0; else PMISS=$((PMISS + 1)); fi
       if [ "$PMISS" -ge 3 ] && { [ "$PKIND" != reg ] || [ "$PMISS" -ge 6 ]; }; then
         _bn=$PNODE; pause_off; PMISS=0
+        [ "$_bn" = "$SCN" ] && SCMISS=$((SCMISS + 1))
         # night charging under 80% charges again: not broken, the switch for under 80% is used next
         if [ "$_bn" = "$NCN" ] && gate; then :; else
           BAD="$BAD$_bn "; rm -f "$PKF"

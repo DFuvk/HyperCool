@@ -893,6 +893,7 @@ f_soff_prof() {
   _dat=0; on soff_data && _dat=1
   _gcf=0; on f2fs_gc && _gcf=1
   _dxf=0; on x_dexopt_auto && _dxf=1
+  _dxnf=0; on x_dexopt_new && _dxnf=1
   _dra=0; on drain_alert && _dra=1
   _hib=0; on hibernate && _hib=1
   _wlh=0; on wl_hunt && _wlh=1
@@ -902,6 +903,8 @@ f_soff_prof() {
   _nrs=${HC_NRS:-0}; _nrm=${HC_NRMIN:-5}
   _dxm=speed-profile
   case "$(cfg x_dexopt_mode 1)" in 2) _dxm=speed ;; 3) _dxm=everything ;; esac
+  _dxfm=speed
+  case "$(cfg x_dexopt_new_mode 2)" in 1) _dxfm=speed-profile ;; 3) _dxfm=everything ;; esac
   # Doze whitelist entries added by older builds (Deep Doze option)
   # shellcheck disable=SC2013
   for _p in $(grep "^soff_prof|wl|" "$HC_ROMBAK" 2>/dev/null | cut -d'|' -f4); do hc_wl_release soff_prof "$_p"; done
@@ -913,6 +916,11 @@ f_soff_prof() {
   [ "$_dat" = 0 ] && st soff_data off
   [ "$_gcf" = 0 ] && st f2fs_gc off
   [ "$_dxf" = 0 ] && st x_dexopt_auto off
+  # the new/updated apps optimizer keeps its own snapshot: off means a fresh start when it is turned on again
+  if [ "$_dxnf" = 0 ]; then
+    st x_dexopt_new off
+    if [ -f "$MODDIR/common/dxauto.sh" ]; then . "$MODDIR/common/dxauto.sh" && dxn_clear off; fi
+  fi
   [ "$_dra" = 0 ] && st drain_alert off
   [ "$_hib" = 0 ] && st hibernate off
   [ "$_wlh" = 0 ] && st wl_hunt off
@@ -926,13 +934,13 @@ f_soff_prof() {
       *) st soff_sensors skipped "this Android has no 'cmd sensorservice set-uid-state'"; _sns=0 ;;
     esac
   fi
-  [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
+  [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dxnf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
   _sc=30; _sg=1; _sb=1; _st=0; _cc=0
   if [ "$_wfk" = 1 ]; then
     command -v svc >/dev/null 2>&1 && command -v cmd >/dev/null 2>&1 || {
       st wifi_keep skipped "no svc/cmd command on this Android"
       _wfk=0
-      [ "$_prof" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
+      [ "$_prof" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dxnf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
     }
   fi
   if [ "$_cmp" = 1 ]; then
@@ -940,7 +948,7 @@ f_soff_prof() {
     case "$_co" in ''|*"Unknown command"*|*"unknown command"*)
       st x_compact skipped "this ROM has no 'cmd activity compact'"
       _cmp=0
-      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return ;;
+      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dxnf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return ;;
     esac
   fi
   _rbt=0; _rmin=5
@@ -950,7 +958,7 @@ f_soff_prof() {
     command -v settings >/dev/null 2>&1 && command -v cmd >/dev/null 2>&1 || {
       st soff_radio skipped "no settings/cmd command on this Android"
       _rad=0
-      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
+      [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dxnf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
     }
   fi
   _dmin=5; _dmob=1; _dnfc=1
@@ -965,7 +973,7 @@ f_soff_prof() {
       st soff_data skipped "no settings/svc command on this Android"
       _dat=0
     fi
-    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_dat" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_dat" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dxnf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
   fi
   _gcb=4; _gct=1; _gcm=45
   if [ "$_gcf" = 1 ]; then
@@ -977,7 +985,7 @@ f_soff_prof() {
     elif ! _gcd=$(gcf_dev); then
       st f2fs_gc skipped "/data is not F2FS or this kernel has no gc_urgent / unusable nodes"; _gcf=0
     fi
-    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dxnf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
   fi
   if [ "$_dxf" = 1 ]; then
     if [ ! -f "$MODDIR/common/dxauto.sh" ] || [ ! -f "$MODDIR/common/dexopt.sh" ]; then
@@ -985,16 +993,24 @@ f_soff_prof() {
     elif ! command -v cmd >/dev/null 2>&1 || ! cmd package </dev/null 2>&1 | grep -q compile; then
       st x_dexopt_auto skipped "this ROM has no 'cmd package compile'"; _dxf=0
     fi
-    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dxnf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
+  fi
+  if [ "$_dxnf" = 1 ]; then
+    if [ ! -f "$MODDIR/common/dxauto.sh" ] || [ ! -f "$MODDIR/common/dexopt.sh" ]; then
+      st x_dexopt_new skipped "dxauto.sh / dexopt.sh missing"; _dxnf=0
+    elif ! command -v cmd >/dev/null 2>&1 || ! cmd package </dev/null 2>&1 | grep -q compile; then
+      st x_dexopt_new skipped "this ROM has no 'cmd package compile'"; _dxnf=0
+    fi
+    [ "$_prof" = 0 ] && [ "$_wfk" = 0 ] && [ "$_cmp" = 0 ] && [ "$_rad" = 0 ] && [ "$_gcf" = 0 ] && [ "$_dxf" = 0 ] && [ "$_dxnf" = 0 ] && [ "$_dra" = 0 ] && [ "$_hib" = 0 ] && [ "$_dat" = 0 ] && [ "$_nrs" = 0 ] && [ "$_wlh" = 0 ] && [ "$_alh" = 0 ] && [ "$_sns" = 0 ] && return
   fi
   _bl=""
   for _b in /sys/class/backlight/*/brightness /sys/class/leds/lcd-backlight/brightness; do
     [ -f "$_b" ] && { _bl=${_b#/sys/class/}; break; }
   done
   if command -v nice >/dev/null 2>&1; then
-    nohup nice -n 19 sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" "$_sns" "$_snm" >/dev/null 2>&1 &
+    nohup nice -n 19 sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" "$_sns" "$_snm" "$_dxnf" "$_dxfm" >/dev/null 2>&1 &
   else
-    nohup sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" "$_sns" "$_snm" >/dev/null 2>&1 &
+    nohup sh "$MODDIR/common/soff_watch.sh" "$_sc" "$_sg" "$_sb" "$_st" "$_cc" "$_prof" "$_wfk" "$_cmp" "$_rad" "$_rbt" "$_rmin" "$_gcf" "$_gcb" "$_gct" "$_gcm" "$_dxf" "$_dxm" "$_dat" "$_dmin" "$_dmob" "$_dnfc" "$_dra" "$_hib" "$_nrs" "$_nrm" "$_wlh" "$_alh" "$_sns" "$_snm" "$_dxnf" "$_dxfm" >/dev/null 2>&1 &
   fi
   _i=0
   while [ "$_i" -lt 5 ] && ! hc_soff_pid >/dev/null; do sleep 1; _i=$((_i + 1)); done
@@ -1010,6 +1026,7 @@ f_soff_prof() {
       st f2fs_gc applied "$_gw$([ "$_gct" = 1 ] && echo ", fstrim at most weekly") (keeper pid $_sp, shared with the other screen-off features)"
     fi
     [ "$_dxf" = 1 ] && st x_dexopt_auto applied "apps optimized (dex2oat $_dxm, 1 at a time, no force recompile) when the screen was off 10 min, once a week; battery under 40 C to start, stops at 45 C, under 15% battery or when the screen turns on; charger not needed, but without one the battery must be at least 40% (keeper pid $_sp, shared with the other screen-off features)"
+    [ "$_dxnf" = 1 ] && st x_dexopt_new applied "new and updated apps optimized (dex2oat $_dxfm, 1 at a time, no force recompile) after a screen-off, only apps installed or updated since you turned it on; same start limits as Auto optimize apps; failed apps are not retried (keeper pid $_sp, shared with the other screen-off features)"
     if [ "$_hib" = 1 ]; then
       _hbm=stopped; [ "$(cfg hibernate_mode stop)" = kill ] && _hbm="background processes closed"
       st hibernate applied "apps running in the background (user apps and preinstalled apps with a launcher icon) $_hbm $(cfg hibernate_min 5) min after the screen goes off, once per screen-off, not while charging; Protected apps, default and bound apps, alarm clocks and apps still in use are skipped (keeper pid $_sp, shared with the other screen-off features)"
@@ -1030,6 +1047,7 @@ f_soff_prof() {
     [ "$_dat" = 1 ] && st soff_data failed "keeper did not start"
     [ "$_gcf" = 1 ] && st f2fs_gc failed "keeper did not start"
     [ "$_dxf" = 1 ] && st x_dexopt_auto failed "keeper did not start"
+    [ "$_dxnf" = 1 ] && st x_dexopt_new failed "keeper did not start"
     [ "$_cmp" = 1 ] && st x_compact failed "keeper did not start"
     [ "$_dra" = 1 ] && st drain_alert failed "keeper did not start"
     [ "$_sns" = 1 ] && st soff_sensors failed "keeper did not start"

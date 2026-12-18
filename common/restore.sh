@@ -198,6 +198,17 @@ _hc_stop_soff() {
   return 0
 }
 
+# A new/updated apps optimizer run left behind by a keeper that was killed (-9) or by a reboot:
+# only a run this feature started is stopped (never a manual or weekly one).
+_hc_dxn_stop() {
+  [ -f "$HC_DATA/dexopt_new.run" ] || return 0
+  for _dl in "${MODDIR:-/data/adb/modules/hypercool}/common/dxauto.sh" "$HC_DATA/dxauto.sh"; do
+    [ -f "$_dl" ] && { HC_DATA=$HC_DATA sh -c '. "$1"; dxn_stop restore' sh "$_dl" </dev/null >/dev/null 2>&1; break; }
+  done
+  rm -f "$HC_DATA/dexopt_new.run"
+  return 0
+}
+
 # Heat guard limits left by a keeper that is gone. A running keeper keeps them (it puts them back
 # itself when the battery cools down or when it stops), so only leftovers are handled here.
 _hc_heat() {
@@ -532,6 +543,7 @@ _hc_main() {
     # Stop the screen-off keeper first: its trap writes back the values, and an old keeper must
     # not reapply disabled Location/data/NFC options after a WebUI Revert.
     _hc_stop_soff || _rc=1
+    _hc_dxn_stop
     _hc_stop_rr || _rc=1
     # GMS sys-whitelist removal made by an older build that did not record it
     if ! grep -q "^gms_doze|syswl|" "$HC_ROMBAK" 2>/dev/null && \

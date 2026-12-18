@@ -8,11 +8,12 @@
 # and mobile data / NFC off after a screen-off (DATA=1, DMIN minutes, DMOB=1 mobile data, DNFC=1 NFC: common/radio.sh)
 # and sensors paused for user apps that still listen to them a while after a screen-off (SNS=1, SNMIN minutes)
 # and automatic app optimization (DXF=1, DXM mode: dex2oat, screen off 10 min, once a week, no force recompile: common/dxauto.sh)
+# and automatic optimization of new/updated apps (DXNF=1, DXNFM mode: dex2oat after a screen-off, no force recompile: common/dxauto.sh)
 # and hibernation of background apps (HIB=1: common/hibernate.sh, settings read live)
 # and 5G off after a screen-off (NRS=1, NRMIN minutes: common/nr.sh, shared with Heat guard)
 # and the screen-off drain check (DRA=1: notification on high drain, the app that held wake locks the longest)
 # and F2FS garbage collection (GCF=1: screen off 10 min, once a week, battery under GCT-5 C; GCGB trigger in GB, GCTRIM=1 adds fstrim, GCT stop temperature: common/f2gc.sh)
-PCT=$1 GPU=$2 BST=$3 TCH=$4 CAP=${5:-0} PROF=${6:-1} WIFI=${7:-0} COMPACT=${8:-0} RADIO=${9:-0} RBT=${10:-0} RMIN=${11:-15} GCF=${12:-0} GCGB=${13:-4} GCTRIM=${14:-1} GCT=${15:-45} DXF=${16:-0} DXM=${17:-speed-profile} DATA=${18:-0} DMIN=${19:-10} DMOB=${20:-1} DNFC=${21:-1} DRA=${22:-0} HIB=${23:-0} NRS=${24:-0} NRMIN=${25:-5} WLH=${26:-0} ALH=${27:-0} SNS=${28:-0} SNMIN=${29:-10}
+PCT=$1 GPU=$2 BST=$3 TCH=$4 CAP=${5:-0} PROF=${6:-1} WIFI=${7:-0} COMPACT=${8:-0} RADIO=${9:-0} RBT=${10:-0} RMIN=${11:-15} GCF=${12:-0} GCGB=${13:-4} GCTRIM=${14:-1} GCT=${15:-45} DXF=${16:-0} DXM=${17:-speed-profile} DATA=${18:-0} DMIN=${19:-10} DMOB=${20:-1} DNFC=${21:-1} DRA=${22:-0} HIB=${23:-0} NRS=${24:-0} NRMIN=${25:-5} WLH=${26:-0} ALH=${27:-0} SNS=${28:-0} SNMIN=${29:-10} DXNF=${30:-0} DXNFM=${31:-speed}
 HC_DATA=/data/adb/hypercool
 MODDIR=/data/adb/modules/hypercool
 PIDF=$HC_DATA/soff_watch.pid
@@ -50,7 +51,7 @@ case "$GCGB" in ''|*[!0-9]*) GCGB=4 ;; esac
 [ "$GCGB" -ge 1 ] && [ "$GCGB" -le 15 ] || GCGB=4
 GCDELAY=${HC_GCDELAY:-600}; GCRETRY=${HC_GCRETRY:-300}; GCTRIES=${HC_GCTRIES:-12}
 DXDELAY=${HC_DXDELAY:-600}; DXRETRY=${HC_DXRETRY:-300}; DXTRIES=${HC_DXTRIES:-12}
-if [ "$DXF" = 1 ] && [ -f "$MODDIR/common/dxauto.sh" ]; then . "$MODDIR/common/dxauto.sh"; else DXF=0; dxa_stop() { :; }; fi
+if { [ "$DXF" = 1 ] || [ "$DXNF" = 1 ]; } && [ -f "$MODDIR/common/dxauto.sh" ]; then . "$MODDIR/common/dxauto.sh"; else DXF=0; DXNF=0; dxa_stop() { :; }; dxn_stop() { :; }; fi
 if [ "$GCF" = 1 ] && [ -f "$MODDIR/common/f2gc.sh" ]; then . "$MODDIR/common/f2gc.sh"; else GCF=0; gcf_restore() { :; }; fi
 
 # write even when a lock (0444) is on the node, then put the lock back
@@ -525,6 +526,7 @@ jobs_stop() {
   gcf_restore keeper-stop
   # an automatic app optimization finishes the apps now compiling and starts no new ones
   dxa_stop keeper
+  dxn_stop keeper
   ipm_stop
 }
 
@@ -557,6 +559,7 @@ nr_back
 sns_restore
 gcf_restore restart
 dxa_stop restart
+dxn_stop restart
 : >> "$SAVE"
 # forced deep Doze left by an older build
 [ -f "$HC_DATA/doze_forced" ] && { dumpsys deviceidle unforce >/dev/null 2>&1; rm -f "$HC_DATA/doze_forced"; }
@@ -569,7 +572,8 @@ _rsince=0; _rdone=1; _rtries=0; _rnext=0; _rcnt=0; _rlast=""
 _dnext=0; _ddone=1; _dtries=0; _dcnt=0; _dlast=""; _dseen=0
 _nnext=0; _ndone=1; _ncnt=0; _nlast=""; _nbad=0
 _gnext=0; _gdone=1; _gtries=0; _gcnt=0; _glast=""
-_xnext=0; _xdone=1; _xtries=0; _xcnt=0; _xlast=""
+_xnext=0; _xdone=1; _xtries=0; _xcnt=0; _xlast=""; _xnow=0
+_xnnext=0; _xndone=1; _xntries=0; _xncnt=0; _xnlast=""
 _pnext=0
 _on=1; _offs=0; _scr=on; _since=$(date '+%H:%M:%S'); _fd=""; _toff=0
 # feed: events = screen_toggled seen, events-wait = logcat runs but no event yet, polling = backlight
@@ -579,7 +583,7 @@ feed_now() {
 note() {
   [ -n "$1" ] && { _scr=$1; _since=$(date '+%H:%M:%S'); }
   feed_now; _fd=$_fn
-  echo "screen=$_scr since=$_since changed=$(grep -c . "$SAVE") offs=$_offs feed=$_fd$([ "$SCR_BLBAD" = 1 ] && echo " backlight=ignored")${_al:+ last_off_caps=$_al}$([ "$WIFI" = 1 ] && echo " wifi_on=$_wcnt${_wlast:+ wifi_last=$_wlast}${_wpause:+ wifi_pauses=$_wpause}")$([ "$RADIO" = 1 ] && echo " radio_off=$_rcnt${_rlast:+ radio_last=$_rlast}")$([ "$DATA" = 1 ] && echo " data_off=$_dcnt${_dlast:+ data_last=$_dlast}")$([ "$GCF" = 1 ] && echo " gc_runs=$_gcnt${_glast:+ gc_last=$_glast}")$([ "$DXF" = 1 ] && echo " dex_runs=$_xcnt${_xlast:+ dex_last=$_xlast}")$([ "$HIB" = 1 ] && echo " hib_runs=$_hcnt${_hlast:+ hib_last=$_hlast}")$([ "$NRS" = 1 ] && echo " nr_off=$_ncnt${_nlast:+ nr_last=$_nlast}")$([ "$WLH" = 1 ] && echo " wl_hunts=$_wlcnt${_wllast:+ wl_last=$_wllast}")$([ "$SNS" = 1 ] && echo " sensor_pauses=$_sncnt${_snlast:+ sensor_last=$_snlast}") put_back=$_bok${_blast:+ put_back_last=$_blast}" > "$STATE"
+  echo "screen=$_scr since=$_since changed=$(grep -c . "$SAVE") offs=$_offs feed=$_fd$([ "$SCR_BLBAD" = 1 ] && echo " backlight=ignored")${_al:+ last_off_caps=$_al}$([ "$WIFI" = 1 ] && echo " wifi_on=$_wcnt${_wlast:+ wifi_last=$_wlast}${_wpause:+ wifi_pauses=$_wpause}")$([ "$RADIO" = 1 ] && echo " radio_off=$_rcnt${_rlast:+ radio_last=$_rlast}")$([ "$DATA" = 1 ] && echo " data_off=$_dcnt${_dlast:+ data_last=$_dlast}")$([ "$GCF" = 1 ] && echo " gc_runs=$_gcnt${_glast:+ gc_last=$_glast}")$([ "$DXF" = 1 ] && echo " dex_runs=$_xcnt${_xlast:+ dex_last=$_xlast}")$([ "$DXNF" = 1 ] && echo " dex_new_runs=$_xncnt${_xnlast:+ dex_new_last=$_xnlast}")$([ "$HIB" = 1 ] && echo " hib_runs=$_hcnt${_hlast:+ hib_last=$_hlast}")$([ "$NRS" = 1 ] && echo " nr_off=$_ncnt${_nlast:+ nr_last=$_nlast}")$([ "$WLH" = 1 ] && echo " wl_hunts=$_wlcnt${_wllast:+ wl_last=$_wllast}")$([ "$SNS" = 1 ] && echo " sensor_pauses=$_sncnt${_snlast:+ sensor_last=$_snlast}") put_back=$_bok${_blast:+ put_back_last=$_blast}" > "$STATE"
 }
 note on
 while :; do
@@ -604,7 +608,8 @@ while :; do
       if [ "$ALH" = 1 ] && ! { [ -n "$_alj" ] && kill -0 "$_alj" 2>/dev/null; }; then alarm_hunt >/dev/null 2>&1 & _alj=$!; fi
       [ "$DRA" = 1 ] && { _su0=$(up_s); _sm0=$(mono_s); }
       [ "$GCF" = 1 ] && { _gnext=$(( $(date +%s) + GCDELAY )); _gdone=0; _gtries=0; }
-      [ "$DXF" = 1 ] && { _xnext=$(( $(date +%s) + DXDELAY )); _xdone=0; _xtries=0; }
+      [ "$DXF" = 1 ] && { _xnext=$(( $(date +%s) + DXDELAY )); _xdone=0; _xtries=0; _xnow=0; }
+      [ "$DXNF" = 1 ] && { _xnnext=$(( $(date +%s) + DXDELAY )); _xndone=0; _xntries=0; }
       [ "$HIB" = 1 ] && { _hmin=$(hib_min); _hnext=$(( $(date +%s) + ${HC_HDELAY:-$((_hmin * 60))} )); _hdone=0; }
       note off
     elif [ "$WIFI" = 1 ]; then
@@ -768,7 +773,7 @@ while :; do
         dxa_check; _xkr=$?
         case "$_xkr" in
           0)
-            _xdone=1; _xcnt=$((_xcnt + 1)); _xlast=$(date '+%H:%M:%S')
+            _xdone=1; _xcnt=$((_xcnt + 1)); _xlast=$(date '+%H:%M:%S'); _xnow=1
             dxa_start "$DXM"
             note "" ;;
           2)
@@ -781,6 +786,32 @@ while :; do
       if [ "$_xdone" = 0 ]; then
         _xkw=$((_xnext - _xkn)); [ "$_xkw" -lt 1 ] && _xkw=1
         [ "$_xkw" -lt "$_ew" ] && _ew=$_xkw
+      fi
+    fi
+    if [ "$DXNF" = 1 ] && [ "$_xndone" = 0 ]; then
+      _xnkn=$(date +%s)
+      if [ "$_xnkn" -ge "$_xnnext" ]; then
+        # the weekly job got this screen-off: no second run, and no retry budget used
+        if [ "$_xnow" = 1 ]; then
+          _xndone=1
+        else
+          dxn_check; _xnkr=$?
+          case "$_xnkr" in
+            0)
+              _xndone=1; _xncnt=$((_xncnt + 1)); _xnlast=$(date '+%H:%M:%S')
+              dxn_start "$DXNFM"
+              note "" ;;
+            2)
+              # same guards as the weekly job: look again in 5 min, give up after 12 tries
+              _xntries=$((_xntries + 1))
+              if [ "$_xntries" -ge "$DXTRIES" ]; then _xndone=1; else _xnnext=$((_xnkn + DXRETRY)); fi ;;
+            *) _xndone=1 ;;
+          esac
+        fi
+      fi
+      if [ "$_xndone" = 0 ]; then
+        _xnkw=$((_xnnext - _xnkn)); [ "$_xnkw" -lt 1 ] && _xnkw=1
+        [ "$_xnkw" -lt "$_ew" ] && _ew=$_xnkw
       fi
     fi
     ev_wait "$_ew" 2
@@ -796,6 +827,7 @@ while :; do
       hib_stop
       gcf_restore screen-on
       dxa_stop screen
+      dxn_stop screen
       _rb=$(lines "$SAVE"); _rrb=$(lines "$RSAVE"); _drb=$(lines "$DSAVE")
       restore
       radio_restore

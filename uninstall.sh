@@ -29,6 +29,8 @@ fi
 # stop a running app optimization (dex2oat); compiled apps stay compiled
 _dp=$(cat "$HC_DATA/dexopt/pid" 2>/dev/null)
 case "$_dp" in ''|*[!0-9]*) ;; *) grep -q dexopt "/proc/$_dp/cmdline" 2>/dev/null && kill "$_dp" 2>/dev/null ;; esac
+_ap=$(cat "$HC_DATA/art/pid" 2>/dev/null)
+case "$_ap" in ''|*[!0-9]*) ;; *) grep -q art.sh "/proc/$_ap/cmdline" 2>/dev/null && kill "$_ap" 2>/dev/null ;; esac
 # give back a cache dir that an interrupted clean left aside
 for _d in /data/user/*/* /data/user_de/*/* /data/media/*/Android/data/*; do
   [ -d "$_d/.hc_keep_cache" ] || continue
@@ -120,6 +122,14 @@ fi
 if [ -f "$HC_DATA/dexopt_auto.run" ]; then
   # shellcheck source=/dev/null
   [ -f "$MD/common/dxauto.sh" ] && MODDIR=$MD . "$MD/common/dxauto.sh" && dxa_stop uninstall
+fi
+# a new/updated apps optimization that was still going; its state files go too
+if [ -f "$HC_DATA/dexopt_new.run" ] || [ -f "$HC_DATA/dexopt_new.snap" ] || [ -f "$HC_DATA/dexopt_new.pending" ]; then
+  if [ -f "$MD/common/dxauto.sh" ]; then
+    # shellcheck source=/dev/null
+    MODDIR=$MD . "$MD/common/dxauto.sh" && dxn_clear uninstall
+  fi
+  rm -f "$HC_DATA/dexopt_new.run" "$HC_DATA/dexopt_new.snap" "$HC_DATA/dexopt_new.pending" "$HC_DATA"/.dxn_* 2>/dev/null
 fi
 # stop the battery calibration keeper
 _bq=$(cat "$HC_DATA/bcal_watch.pid" 2>/dev/null)
