@@ -3209,7 +3209,7 @@
     list.innerHTML = hits.map(function (h) {
       var f = h.f, on = cfg[f.k] !== undefined && String(cfg[f.k]) !== '0';
       return '<div class="pk" data-go="' + esc(f.k) + '" role="button" tabindex="0"><div class="ph">' + icon(F_ICON[f.k]) + '</div>' +
-        '<div class="nm"><b>' + esc(f.t) + '</b><small>' + esc(SEC_T[f.s] || '') + ', ' + (on ? 'On' : 'Off') + '</small></div></div>';
+        '<div class="nm"><b>' + esc(f.t) + '</b><small>' + esc(HC.t(SEC_T[f.s] || '')) + ', ' + esc(HC.t(on ? 'On' : 'Off')) + '</small></div></div>';
     }).join('');
   }
   function srchOpen() {
