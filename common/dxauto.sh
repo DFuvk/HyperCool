@@ -161,7 +161,8 @@ dxn_scan() {
         vc = ""; lu = ""; next
       }
       /versionCode=/ { vc = $0; sub(/.*versionCode=/, "", vc); sub(/[^0-9].*/, "", vc); next }
-      /lastUpdateTime=/ { lu = $0; sub(/.*lastUpdateTime=/, "", lu); sub(/[^0-9].*/, "", lu); next }
+      # dumpsys prints a date ("2026-12-18 10:20:30") or an epoch: keep every digit
+      /lastUpdateTime=/ { lu = $0; sub(/.*lastUpdateTime=/, "", lu); gsub(/[^0-9]/, "", lu); next }
       END { emit() }
     '
     return 0
@@ -209,8 +210,9 @@ dxn_reconcile() {
           } else {
             print p "|" s > so
             if (o == "") {
-              # was unreadable, readable now: baseline update only
-              if (p in pend) print p "|" pend[p] > po
+              # was unreadable, readable now: baseline update only, unless it is
+              # already waiting (a new app queued before its version could be read)
+              if (p in pend) print p "|" s > po
             } else if (o != s) {
               # installed or updated: queue (replaces an older pending entry)
               print p "|" s > po
@@ -219,9 +221,10 @@ dxn_reconcile() {
             }
           }
         } else {
-          # new package: queue only when its version can be read
+          # new package: queue it even when the version cannot be read yet
+          # (the list only needs the name; a later check fills the version in)
           print p "|" s > so
-          if (s != "") print p "|" s > po
+          print p "|" s > po
         }
       }
     }

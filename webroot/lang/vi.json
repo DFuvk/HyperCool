@@ -1149,7 +1149,8 @@
   "Automatic dex2oat for new and updated apps": "Dex2oat tự động cho ứng dụng mới và đã cập nhật",
   "Off by default. After you turn it on, apps installed or updated from then on are compiled while the screen is off, one at a time, without force. It uses the same start limits as Auto optimize apps, and failed apps are not retried.": "Mặc định tắt. Sau khi bật, ứng dụng được cài hoặc cập nhật từ đó được biên dịch khi tắt màn hình, lần lượt từng cái, không ép buộc. Dùng cùng giới hạn khởi động như Tự tối ưu ứng dụng, và ứng dụng lỗi không được thử lại.",
   "Recent activity for automatic runs": "Hoạt động gần đây cho các lần chạy tự động",
-  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "Kết quả tối ưu ứng dụng mới/đã cập nhật giờ hiện trong Hoạt động gần đây, tách khỏi Tối ưu ứng dụng (tự động) hằng tuần. Trình tối ưu của Android (Tối ưu ứng dụng, Chạy ngay) cũng ghi kết quả ở đó khi xong, lỗi hoặc bị dừng."
+  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "Kết quả tối ưu ứng dụng mới/đã cập nhật giờ hiện trong Hoạt động gần đây, tách khỏi Tối ưu ứng dụng (tự động) hằng tuần. Trình tối ưu của Android (Tối ưu ứng dụng, Chạy ngay) cũng ghi kết quả ở đó khi xong, lỗi hoặc bị dừng.",
+  "Speed-profile (light)": "Speed-profile (nhẹ)"
  },
  "patterns": {
   "Applied without a restart except: {0}. Those still need a restart.": "Đã áp dụng mà không khởi động lại, ngoại trừ: {0}. Những mục đó vẫn cần khởi động lại.",

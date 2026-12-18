@@ -1130,7 +1130,8 @@
   "Automatic dex2oat for new and updated apps": "Dex2oat otomatis untuk aplikasi baru dan diperbarui",
   "Off by default. After you turn it on, apps installed or updated from then on are compiled while the screen is off, one at a time, without force. It uses the same start limits as Auto optimize apps, and failed apps are not retried.": "Mati secara bawaan. Setelah kamu menyalakannya, aplikasi yang dipasang atau diperbarui sejak itu dikompilasi saat layar mati, satu per satu, tanpa paksa. Batas mulainya sama dengan Optimasi aplikasi otomatis, dan aplikasi yang gagal tidak dicoba lagi.",
   "Recent activity for automatic runs": "Aktivitas terbaru untuk proses otomatis",
-  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "Hasil pengoptimalan aplikasi baru/diperbarui kini tampil di Aktivitas terbaru, terpisah dari Optimasi aplikasi (otomatis) mingguan. Pengoptimal bawaan Android (Optimasi aplikasi, Jalankan sekarang) juga mencatat hasilnya di sana saat selesai, gagal, atau dihentikan."
+  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "Hasil pengoptimalan aplikasi baru/diperbarui kini tampil di Aktivitas terbaru, terpisah dari Optimasi aplikasi (otomatis) mingguan. Pengoptimal bawaan Android (Optimasi aplikasi, Jalankan sekarang) juga mencatat hasilnya di sana saat selesai, gagal, atau dihentikan.",
+  "Speed-profile (light)": "Speed-profile (ringan)"
  },
  "patterns": {
   "Applied without a restart except: {0}. Those still need a restart.": "Diterapkan tanpa restart kecuali: {0}. Itu tetap perlu restart.",

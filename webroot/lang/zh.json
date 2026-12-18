@@ -1152,7 +1152,8 @@
   "Automatic dex2oat for new and updated apps": "新安装和更新应用的自动 dex2oat",
   "Off by default. After you turn it on, apps installed or updated from then on are compiled while the screen is off, one at a time, without force. It uses the same start limits as Auto optimize apps, and failed apps are not retried.": "默认关闭。开启后，此后安装或更新的应用会在息屏时逐个编译，不强制。启动限制与自动优化应用相同，失败的应用不会重试。",
   "Recent activity for automatic runs": "自动运行的最新活动",
-  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "新安装/更新应用优化的结果现在显示在最新活动中，与每周的应用优化（自动）分开。Android 自带的优化器（优化应用，立即运行）在完成、失败或被停止时也会在那里记录结果。"
+  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "新安装/更新应用优化的结果现在显示在最新活动中，与每周的应用优化（自动）分开。Android 自带的优化器（优化应用，立即运行）在完成、失败或被停止时也会在那里记录结果。",
+  "Speed-profile (light)": "Speed-profile（轻量）"
  },
  "patterns": {
   "Applied without a restart except: {0}. Those still need a restart.": "已在不重启的情况下应用，除以下情况外：{0}。这些仍需要重启。",

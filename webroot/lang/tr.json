@@ -1160,7 +1160,8 @@
   "Automatic dex2oat for new and updated apps": "Yeni ve güncellenen uygulamalar için otomatik dex2oat",
   "Off by default. After you turn it on, apps installed or updated from then on are compiled while the screen is off, one at a time, without force. It uses the same start limits as Auto optimize apps, and failed apps are not retried.": "Varsayılan olarak kapalı. Açtıktan sonra, o andan itibaren yüklenen veya güncellenen uygulamalar ekran kapalıyken, tek tek ve zorlamadan derlenir. Uygulamaları otomatik optimize et ile aynı başlangıç sınırlarını kullanır ve başarısız uygulamalar yeniden denenmez.",
   "Recent activity for automatic runs": "Otomatik çalışmalar için son etkinlikler",
-  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "Yeni/güncellenen uygulama optimizasyonunun sonucu artık haftalık Uygulama optimizasyonu (otomatik) ayrı olarak Son etkinlikler'de görünüyor. Android'in kendi optimize edicisi (Uygulamaları optimize et, Şimdi çalıştır) de bittiğinde, başarısız olduğunda veya durdurulduğunda sonucunu oraya kaydeder."
+  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "Yeni/güncellenen uygulama optimizasyonunun sonucu artık haftalık Uygulama optimizasyonu (otomatik) ayrı olarak Son etkinlikler'de görünüyor. Android'in kendi optimize edicisi (Uygulamaları optimize et, Şimdi çalıştır) de bittiğinde, başarısız olduğunda veya durdurulduğunda sonucunu oraya kaydeder.",
+  "Speed-profile (light)": "Speed-profile (hafif)"
  },
  "patterns": {
   "Hibernate {0} app?": "{0} uygulama uyutulsun mu?",

@@ -216,7 +216,7 @@ package:com.app.b
 package:com.app.c"
       write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (12345678):
     versionCode=10 minSdk=21
-    lastUpdateTime=1000000
+    lastUpdateTime=2026-12-18 10:20:30
 
   Package [com.app.b] (12345679):
     versionCode=5 minSdk=21
@@ -235,7 +235,7 @@ package:com.app.b
 package:com.app.c"
       write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (12345678):
     versionCode=10 minSdk=21
-    lastUpdateTime=2000000
+    lastUpdateTime=2027-01-02 03:04:05
 
   Package [com.app.b] (12345679):
     versionCode=5 minSdk=21
@@ -433,7 +433,7 @@ test_6_version_fallback_dumpsys() {
 
   dxn_reconcile
   check "snap has 3 packages from dumpsys" "[ $(wc -l < "$D/dexopt_new.snap") -eq 3 ]"
-  check "snap entries have versionCode@lastUpdateTime" 'grep -q "com.app.a|10@1000000" "$D/dexopt_new.snap"'
+  check "snap keeps the whole update timestamp" 'grep -q "com.app.a|10@20261218102030" "$D/dexopt_new.snap"'
 
   # Update via dumpsys (same versionCode, newer lastUpdateTime)
   setup_pkg_fixtures dumpsys_update
@@ -441,7 +441,7 @@ test_6_version_fallback_dumpsys() {
   dxn_reconcile
 
   check "pending has com.app.a" 'grep -q "^com.app.a|" "$D/dexopt_new.pending"'
-  check "pending entry has new lastUpdateTime" 'grep -q "com.app.a|10@2000000" "$D/dexopt_new.pending"'
+  check "pending entry has new lastUpdateTime" 'grep -q "com.app.a|10@20270102030405" "$D/dexopt_new.pending"'
 }
 
 test_7_unreadable_version_no_queue() {
@@ -482,7 +482,7 @@ package:com.app.b"
   # Now com.app.a gets a readable version - should not queue (baseline update only)
   write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (12345678):
     versionCode=10 minSdk=21
-    lastUpdateTime=2000000
+    lastUpdateTime=2027-01-02 03:04:05
 
   Package [com.app.b] (12345679):
     versionCode=5 minSdk=21
@@ -970,6 +970,69 @@ test_17_wiring() {
   check "no preset enables it" '! grep -q "x_dexopt_new" "$SRC/webroot/js/data/presets.js" 2>/dev/null'
 }
 
+test_18_new_unreadable_is_queued_later() {
+  echo "=== Test 18: a new app seen first without a version is queued when it becomes readable ==="
+  reset_env
+  setup_base_fixtures
+  setup_pkg_fixtures base
+
+  export HC_DATA="$D" MODDIR="$ROOT/new" HC_DXSH="$SH_DEXOPT" HC_KLOG="$D/klog.log"
+  export HC_SYS="/sys" HC_PS="$HC_SYS/class/power_supply" HC_PROC="/proc"
+  export HC_BAT="$HC_PS/battery" HC_POWER="/sys/power" HC_DATA_MNT="/data"
+
+  . "$SH_DXAUTO"
+  dxn_reconcile
+
+  # dumpsys fallback: e is installed but its version cannot be read
+  write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a
+package:com.app.b
+package:com.app.c
+package:com.app.e"
+  write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (1):
+    versionCode=10 minSdk=21
+    lastUpdateTime=1000000
+  Package [com.app.b] (2):
+    versionCode=5 minSdk=21
+    lastUpdateTime=1000000
+  Package [com.app.c] (3):
+    versionCode=20 minSdk=21
+    lastUpdateTime=1000000
+  Package [com.app.e] (4):"
+  echo_to_file "1000060" "$D/fake_time"
+  dxn_reconcile
+  check "new app with unreadable version is queued" 'grep -q "^com.app.e|" "$D/dexopt_new.pending"'
+  check "snapshot has it with an empty signature" 'grep -q "^com.app.e|$" "$D/dexopt_new.snap"'
+
+  # next check: e is readable
+  write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (1):
+    versionCode=10 minSdk=21
+    lastUpdateTime=1000000
+  Package [com.app.b] (2):
+    versionCode=5 minSdk=21
+    lastUpdateTime=1000000
+  Package [com.app.c] (3):
+    versionCode=20 minSdk=21
+    lastUpdateTime=1000000
+  Package [com.app.e] (4):
+    versionCode=7 minSdk=21
+    lastUpdateTime=2000000"
+  echo_to_file "1000120" "$D/fake_time"
+  dxn_reconcile
+  check "pending gets the readable version" 'grep -q "^com.app.e|7@2000000$" "$D/dexopt_new.pending"'
+  check "snapshot gets the readable version" 'grep -q "^com.app.e|7@2000000$" "$D/dexopt_new.snap"'
+
+  # a package seeded with an empty baseline but not pending is only updated (no mass queue)
+  reset_env
+  setup_base_fixtures
+  write_fixture "$D/dexopt_new.snap" "com.app.f|"
+  : > "$D/dexopt_new.pending"
+  write_fixture "$D/pkg/cmd_list.txt" "package:com.app.f versionCode:3"
+  echo_to_file "1000060" "$D/fake_time"
+  dxn_reconcile
+  check "baseline-only update is not queued" '[ ! -s "$D/dexopt_new.pending" ]'
+  check "baseline updated" 'grep -q "^com.app.f|3$" "$D/dexopt_new.snap"'
+}
+
 # ===================================================================
 # RUN TESTS (only when executed directly, not when sourced for debugging)
 # ===================================================================
@@ -993,6 +1056,7 @@ test_14_klog_and_settlement
 test_15_weekly_log_unchanged
 test_16_interrupted_run_keeps_unattempted
 test_17_wiring
+test_18_new_unreadable_is_queued_later
 
 echo ""
 echo "=== RESULTS ==="

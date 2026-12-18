@@ -1199,7 +1199,8 @@
   "Automatic dex2oat for new and updated apps": "",
   "Off by default. After you turn it on, apps installed or updated from then on are compiled while the screen is off, one at a time, without force. It uses the same start limits as Auto optimize apps, and failed apps are not retried.": "",
   "Recent activity for automatic runs": "",
-  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": ""
+  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "",
+  "Speed-profile (light)": ""
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "",

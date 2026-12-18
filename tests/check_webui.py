@@ -26,6 +26,8 @@ NEW_KEYS = [
 # keys that must be reused, not duplicated with a new wording
 REUSED = ['Compile mode', 'Speed-profile (recommended, light)', 'Speed (more storage and time)',
           'Everything (heaviest, most storage)', 'New']
+# the new card's own first mode label: speed is the default now, so speed-profile is only "light"
+EXTRA = ['Speed-profile (light)']
 
 fails = []
 
@@ -56,13 +58,13 @@ def main():
     tpl = load(os.path.join(LANG, 'template.json'))
 
     # template has every new key
-    for k in NEW_KEYS:
+    for k in NEW_KEYS + EXTRA:
         check('template has key: %s' % k[:50], k in tpl.get('strings', {}))
 
     # every language translates every new key, and reuses the existing labels
     for code, d in data.items():
         strings = d.get('strings', {})
-        for k in NEW_KEYS:
+        for k in NEW_KEYS + EXTRA:
             v = strings.get(k, '')
             check('%s nonempty: %s' % (code, k[:44]), bool(v and v.strip()))
         for k in REUSED:
@@ -85,6 +87,7 @@ def main():
     check('features.js has the card', "k: 'x_dexopt_new'" in feat)
     check('features.js has the mode field', "k: 'x_dexopt_new_mode'" in feat)
     check('new optimizer mode defaults to speed', "k: 'x_dexopt_new_mode', label: 'Compile mode', def: '2'" in feat)
+    check('new card does not call speed-profile recommended', "['1', 'Speed-profile (light)']" in feat)
     check('features.js reuses Compile mode', "label: 'Compile mode'" in feat)
     check('changes.js documents x_dexopt_new', '"x_dexopt_new":' in chg)
     check('news.js has the feature entry', 'Automatic dex2oat for new and updated apps' in news)

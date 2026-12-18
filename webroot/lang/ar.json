@@ -1149,7 +1149,8 @@
   "Automatic dex2oat for new and updated apps": "dex2oat تلقائي للتطبيقات الجديدة والمحدَّثة",
   "Off by default. After you turn it on, apps installed or updated from then on are compiled while the screen is off, one at a time, without force. It uses the same start limits as Auto optimize apps, and failed apps are not retried.": "مطفأ افتراضيًا. بعد تشغيله، تُترجَم التطبيقات المثبَّتة أو المحدَّثة من ذلك الحين بينما الشاشة مطفأة، واحدًا تلو الآخر، دون إجبار. يستخدم نفس حدود البدء في التحسين التلقائي للتطبيقات، والتطبيقات الفاشلة لا يُعاد المحاولة فيها.",
   "Recent activity for automatic runs": "النشاط الأخير للتشغيلات التلقائية",
-  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "نتيجة تحسين التطبيقات الجديدة/المحدَّثة تظهر الآن في النشاط الأخير، منفصلة عن تحسين التطبيقات (تلقائي) الأسبوعي. محسّن Android نفسه (تحسين التطبيقات، شغّل الآن) يسجّل نتيجته هناك أيضًا عند الانتهاء أو الفشل أو الإيقاف."
+  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "نتيجة تحسين التطبيقات الجديدة/المحدَّثة تظهر الآن في النشاط الأخير، منفصلة عن تحسين التطبيقات (تلقائي) الأسبوعي. محسّن Android نفسه (تحسين التطبيقات، شغّل الآن) يسجّل نتيجته هناك أيضًا عند الانتهاء أو الفشل أو الإيقاف.",
+  "Speed-profile (light)": "Speed-profile (خفيف)"
  },
  "patterns": {
   "Applied without a restart except: {0}. Those still need a restart.": "طُبّق دون إعادة تشغيل باستثناء: {0}. ما زالت تحتاج إلى إعادة تشغيل.",
