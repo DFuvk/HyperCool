@@ -29,9 +29,21 @@ alive() {
   num "$_p" && grep -q art.sh "/proc/$_p/cmdline" 2>/dev/null
 }
 
-# kill a command and the processes it started ("pm" is a shell script that starts "cmd")
+# kill a command and every process it started ("pm" is a shell script that starts "cmd")
 killtree() {
-  for _k in $(cat /proc/[0-9]*/stat 2>/dev/null | sed -n 's/^\([0-9][0-9]*\) (.*) [A-Za-z] \([0-9][0-9]*\) .*/\1 \2/p' | awk -v p="$1" '$2 == p { print $1 }'); do kill "$_k" 2>/dev/null; done
+  _all=$(cat /proc/[0-9]*/stat 2>/dev/null | awk -v root="$1" '
+    {
+      line = $0
+      sub(/^[0-9]+ \(.*\) [A-Za-z] /, "", line)
+      split(line, f, " ")
+      parent[$1] = f[1]
+    }
+    function descend(p,   c) {
+      for (c in parent) if (parent[c] == p) descend(c)
+      if (p != root) print p
+    }
+    END { descend(root) }')
+  for _k in $_all; do kill "$_k" 2>/dev/null; done
   kill "$1" 2>/dev/null
 }
 
@@ -150,11 +162,20 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
-if [ "$MODE" = art ]; then
-  pm art dexopt-packages -r bg-dexopt </dev/null > "$D/out" 2>&1 &
-else
-  cmd package bg-dexopt-job </dev/null > "$D/out" 2>&1 &
-fi
+# cmd passes stdout/stderr over binder to system_server, which cannot receive
+# fds of files under /data/adb (adb_data_file): "Failed transaction (2147483646)".
+# Feed cmd a pipe and let cat write the output to HyperCool's own directory.
+(
+  {
+    if [ "$MODE" = art ]; then
+      pm art dexopt-packages -r bg-dexopt </dev/null 2>&1
+      echo $? > "$D/rc"
+    else
+      cmd package bg-dexopt-job </dev/null 2>&1
+      echo $? > "$D/rc"
+    fi
+  } | cat > "$D/out"
+) &
 CP=$!
 
 STOPPED=0
@@ -174,8 +195,10 @@ if [ "$STOPPED" = 1 ]; then
   exit 0
 fi
 
-wait "$CP"; RC=$?
+wait "$CP" 2>/dev/null
 CP=""
+RC=$(cat "$D/rc" 2>/dev/null)
+num "$RC" || RC=1
 if [ "$RC" -eq 0 ]; then PHASE=done; wstate "$(date +%s)" ""
 else PHASE=failed; wstate "$(date +%s)" "$(head -n 1 "$D/out" 2>/dev/null | tr -d '\r|' | cut -c1-120)"; fi
 exit 0
