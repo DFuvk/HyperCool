@@ -3496,7 +3496,7 @@
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('.xtoggle, button, a, select, textarea')) return;
-    var host = t.closest('.press,[data-exp],[data-c]');
+    var host = t.closest('.press,[data-exp],[data-c],[data-lang]');
     if (host) {
       e.preventDefault();
       host.click();
