@@ -26,6 +26,10 @@ and notification behavior.
 - Compile only pending changed apps, using the existing dexopt engine, without `-f`.
 - Keep interrupted work pending for a later screen-off; never loop forever on failed apps.
 - Reuse the existing screen-off safety guards and notification setting.
+- Show the result of automatic new/updated-app optimization in **Recent activity**
+  (`keeper.log`), clearly distinguishable from the weekly automatic run.
+- Show the result of **Android's own optimizer → Run now** in Recent activity when it
+  finishes, fails, or is stopped.
 - Integrate with the keeper lifecycle, Apply now, restore, and uninstall.
 - Translate every new WebUI string in `template.json` and all supported languages.
 - Show the WebUI **New** tag on the new feature until its details are opened once, matching
@@ -38,6 +42,8 @@ and notification behavior.
 - No change to Android's own install-time dexopt behavior.
 - No new notification tag or notification text system; use the existing automatic-result
   notification.
+- No separate Recent activity screen or log format change; use `common/klog.sh` and the
+  existing Recent activity UI.
 - No tag or GitHub release is created as part of implementation.
 
 ## Constraints
@@ -161,8 +167,19 @@ no force (`0`), and list scope (`list`), reading the pending package names throu
 existing `$HC_DATA/dexopt.list` mechanism. Runtime guards therefore remain unchanged:
 screen-on stops scheduling new apps, 45 °C stops the automatic run, battery under 15%
 without charging stops, under 1 GB free storage stops, and the 3-hour automatic wake lock
-expires on its own. A manual run is never stopped by the keeper, and the new job waits if
-another optimizer is running.
+expires on its own. A manual run is never stopped by the keeper.
+
+Arbitration and bookkeeping (review decisions):
+
+- The new optimizer keeps its own small metadata/state and never reads or updates the
+  weekly `dexopt_auto.meta`. The weekly 7-day `last` gap and 20-hour `try` gap do not apply
+  to it, and new-app runs do not delay the weekly pass or count as weekly tries.
+- If any optimizer job is already active at check time (weekly, manual, or Android's own
+  optimizer), the new-app check skips this screen-off and leaves pending untouched without
+  consuming its retry budget; it looks again at the next screen-off.
+- When both automatic jobs are eligible at the same screen-off, the weekly job gets the
+  slot first; the new-app job waits for a later screen-off. If only the new-app job is
+  eligible, it runs immediately. Each job still gets at most one attempt per screen-off.
 
 ### Pending lifecycle
 
@@ -208,6 +225,35 @@ Use the existing `common/dexopt.sh` automatic notification behavior (controlled 
 engine's result wording needs to distinguish the scope, preserve existing weekly text and
 tests; otherwise reuse current wording for list-scoped automatic runs.
 
+### Recent activity
+
+Two log sources are added/updated via `common/klog.sh`:
+
+1. **New/updated-app automatic dex2oat**: the new feature marks its `dexopt.sh` run (for
+   example with an environment flag) so the engine writes a `screen-off` entry with an
+   action that identifies the new/updated-app optimizer, separate from the weekly
+   **App optimization (auto)** entry. Log the same terminal result details already built
+   for notifications: optimized count, failed count when nonzero, duration, and for
+   stopped runs the stop reason and completed/total count. It must appear for completed,
+   partial/failed, and stopped runs. Runs started manually from the Optimize apps card keep
+   their existing manual log.
+2. **Android's own optimizer**: `common/art.sh run` writes a Recent activity entry through
+   `common/klog.sh` using the existing manual `tools` source when the job it started
+   reaches a terminal state:
+   - completed: action **“Android optimizer”** with result including elapsed time;
+   - failed: action **“Android optimizer failed”** with the captured reason/first output
+     line;
+   - stopped: action **“Android optimizer stopped”** with the stop reason (user, battery,
+     storage, temperature, timeout) and elapsed time when known.
+   Write the entry exactly once per run, after the final state is recorded; do not log for
+   early rejections before a run starts (`busy`, `unsupported`) unless they already produce
+   their own UI feedback. Keep the log call optional/guarded like other scripts so a
+   missing `klog.sh` never breaks the run.
+
+These log lines use concise English result text like other `keeper.log` entries; Recent
+activity already shows them under the existing manual/keeper sources with translated
+labels.
+
 ### Translations
 
 Add every new user-visible WebUI string (feature title, description, helper/explanation
@@ -237,7 +283,15 @@ release.
 - Existing art/dexopt tests continue to pass where relevant.
 - WebUI JavaScript/Python-style syntax checks for JS and JSON validity of all language
   files, plus a check that every new English key exists in every language file.
-- Manual code review of keeper start/stop wiring and apply-now live-key behavior.
+- Recent activity tests:
+  - new/updated automatic run writes its distinct `screen-off` entry for done, failed, and
+    stopped outcomes with count/time/reason details;
+  - weekly automatic run keeps its existing log action;
+  - `art.sh run` writes exactly one manual entry for completed, failed, and stopped runs,
+    including the captured failure reason or stop reason, and does not crash when
+    `klog.sh` is missing.
+- Manual code review of keeper start/stop wiring, apply-now live-key behavior, and existing
+  `art.sh` simulation tests.
 
 ## Left to the implementation plan
 
@@ -249,3 +303,5 @@ release.
 - Decide whether to add the feature to any preset (default: do not add it; it stays off
   unless the user enables it).
 - Decide the exact changelog/news wording if included, consistent with repository style.
+- Confirm whether `art.sh` needs a small non-UI log helper hook alongside its existing
+  cleanup trap so each terminal path logs exactly once.
