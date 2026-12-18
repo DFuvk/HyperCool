@@ -1145,7 +1145,14 @@
   "Where the phone has the smart_chg switch (Xiaomi), Bypass Charging uses it again whenever the battery is under 80%, instead of staying on mtbf_current.": "在有 smart_chg 开关的手机上（小米），电量低于 80% 时 Bypass Charging 会重新使用它，而不是停留在 mtbf_current。",
   "Faster WebUI start": "WebUI 启动更快",
   "The WebUI opens faster from the root manager. Slow readings (idle drain, refresh rates, Monet) now run in the background, so you can tap around while they load, and the last idle drain shows at once.": "从 root 管理器打开 WebUI 更快。较慢的读取（待机耗电、刷新率、Monet）现在在后台运行，加载时也能点按其他页面，上次的待机耗电会立即显示。",
-  "Optimize apps has two new buttons: Run now starts the dexopt job Android runs by itself while idle and charging, and Clean old files removes compiled files Android no longer needs. They show only when the ROM supports them.": "“优化应用”新增两个按钮：“立即运行”启动 Android 在空闲且充电时自行运行的 dexopt 任务；“清理旧文件”删除 Android 不再需要的已编译文件。仅在 ROM 支持时显示。"
+  "Optimize apps has two new buttons: Run now starts the dexopt job Android runs by itself while idle and charging, and Clean old files removes compiled files Android no longer needs. They show only when the ROM supports them.": "“优化应用”新增两个按钮：“立即运行”启动 Android 在空闲且充电时自行运行的 dexopt 任务；“清理旧文件”删除 Android 不再需要的已编译文件。仅在 ROM 支持时显示。",
+  "Optimize new and updated apps (dex2oat)": "优化新安装和更新的应用（dex2oat）",
+  "Newly installed or updated apps are compiled while the screen is off, one at a time, without force.": "新安装或更新的应用会在息屏时逐个编译，不强制。",
+  "After you turn it on, only apps installed or updated from then on are compiled. Runs 10 min after screen-off, one app at a time, using Compile mode; skips while another optimizer or F2FS GC runs. Same start limits as Auto optimize apps: under 40°C with the charger or 40% battery; stops at 45°C, 15%, screen-on or under 1 GB free storage. Failed apps are not retried. Uses the result notification setting of Auto optimize apps.": "开启后，只编译此后安装或更新的应用。息屏 10 分钟后运行，一次一个应用，使用编译模式；有其他优化器或 F2FS GC 运行时跳过。启动限制与自动优化应用相同：充电时低于 40°C 或电量 40%；在 45°C、15%、亮屏或可用空间低于 1 GB 时停止。失败的应用不会重试。使用自动优化应用的结果通知设置。",
+  "Automatic dex2oat for new and updated apps": "新安装和更新应用的自动 dex2oat",
+  "Off by default. After you turn it on, apps installed or updated from then on are compiled while the screen is off, one at a time, without force. It uses the same start limits as Auto optimize apps, and failed apps are not retried.": "默认关闭。开启后，此后安装或更新的应用会在息屏时逐个编译，不强制。启动限制与自动优化应用相同，失败的应用不会重试。",
+  "Recent activity for automatic runs": "自动运行的最新活动",
+  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "新安装/更新应用优化的结果现在显示在最新活动中，与每周的应用优化（自动）分开。Android 自带的优化器（优化应用，立即运行）在完成、失败或被停止时也会在那里记录结果。"
  },
  "patterns": {
   "Applied without a restart except: {0}. Those still need a restart.": "已在不重启的情况下应用，除以下情况外：{0}。这些仍需要重启。",

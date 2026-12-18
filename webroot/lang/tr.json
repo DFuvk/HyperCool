@@ -1153,7 +1153,14 @@
   "app stopped until you open them.": "uygulama siz yeniden açana kadar durduruldu.",
   "apps stopped until you open them.": "uygulama siz yeniden açana kadar durduruldu.",
   "app closed in the background.": "uygulamanın arka plan işlemleri kapatıldı.",
-  "apps closed in the background.": "uygulamanın arka plan işlemleri kapatıldı."
+  "apps closed in the background.": "uygulamanın arka plan işlemleri kapatıldı.",
+  "Optimize new and updated apps (dex2oat)": "Yeni ve güncellenen uygulamaları optimize et (dex2oat)",
+  "Newly installed or updated apps are compiled while the screen is off, one at a time, without force.": "Yeni yüklenen veya güncellenen uygulamalar ekran kapalıyken, tek tek ve zorlamadan derlenir.",
+  "After you turn it on, only apps installed or updated from then on are compiled. Runs 10 min after screen-off, one app at a time, using Compile mode; skips while another optimizer or F2FS GC runs. Same start limits as Auto optimize apps: under 40°C with the charger or 40% battery; stops at 45°C, 15%, screen-on or under 1 GB free storage. Failed apps are not retried. Uses the result notification setting of Auto optimize apps.": "Açtıktan sonra yalnızca o andan itibaren yüklenen veya güncellenen uygulamalar derlenir. Ekran kapandıktan 10 dk sonra, tek uygulamayla, Derleme modu kullanılarak çalışır; başka bir optimize edici veya F2FS GC çalışırken atlanır. Başlangıç sınırları Uygulamaları otomatik optimize et ile aynıdır: şarjdayken 40°C altı veya %40 pil; 45°C, %15, ekran açılması veya 1 GB'dan az boş alanda durur. Başarısız uygulamalar yeniden denenmez. Sonuç bildirimi ayarını Uygulamaları otomatik optimize et ile paylaşır.",
+  "Automatic dex2oat for new and updated apps": "Yeni ve güncellenen uygulamalar için otomatik dex2oat",
+  "Off by default. After you turn it on, apps installed or updated from then on are compiled while the screen is off, one at a time, without force. It uses the same start limits as Auto optimize apps, and failed apps are not retried.": "Varsayılan olarak kapalı. Açtıktan sonra, o andan itibaren yüklenen veya güncellenen uygulamalar ekran kapalıyken, tek tek ve zorlamadan derlenir. Uygulamaları otomatik optimize et ile aynı başlangıç sınırlarını kullanır ve başarısız uygulamalar yeniden denenmez.",
+  "Recent activity for automatic runs": "Otomatik çalışmalar için son etkinlikler",
+  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": "Yeni/güncellenen uygulama optimizasyonunun sonucu artık haftalık Uygulama optimizasyonu (otomatik) ayrı olarak Son etkinlikler'de görünüyor. Android'in kendi optimize edicisi (Uygulamaları optimize et, Şimdi çalıştır) de bittiğinde, başarısız olduğunda veya durdurulduğunda sonucunu oraya kaydeder."
  },
  "patterns": {
   "Hibernate {0} app?": "{0} uygulama uyutulsun mu?",

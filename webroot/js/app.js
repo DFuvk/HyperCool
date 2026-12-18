@@ -67,6 +67,7 @@
     'soff_sensors soff_sensors_min drain_alert drain_alert_notify drain_alert_rate drain_cause drain_cause_min ' +
     'wl_hunt wl_hunt_min alarm_hunt alarm_hunt_rate hibernate hibernate_min hibernate_mode ' +
     'f2fs_gc f2fs_gc_gb f2fs_gc_trim f2fs_gc_temp f2fs_gc_notify x_compact x_dexopt_auto x_dexopt_mode x_dexopt_notify ' +
+    'x_dexopt_new x_dexopt_new_mode ' +
     'nr_off nr_off_soff nr_off_min nr_off_heat protect_apps protect_pkgs bg_block bg_block_pkgs bg_block_exact ' +
     'bg_data bg_data_pkgs app_bucket app_disable app_disable_pkgs app_hib app_freezer doze_aggr doze_custom ' +
     'devcfg_lock gms_doze scan_off loc_throttle net_save standby alarm_quota drain_monitor fastpair_off ble_soff ' +
@@ -289,7 +290,7 @@
   }
   var F_ICON = {
     cpu_cap: 'cpu', prime_park: 'park', gpu_cap: 'gpu', gpu_idle: 'power', walt_tune: 'gauge', input_boost_off: 'touch',
-    bg_cpuset: 'layers', blur_off: 'blur', charge_cool: 'bolt', cpu_idle: 'moon', wifi_keep: 'signal', soff_radio: 'bed', soff_sensors: 'moon', soff_data: 'dataoff', nr_off: 'signal', wl_hunt: 'lock', alarm_hunt: 'clock', drain_alert: 'bell', hibernate: 'moon', bat_hist: 'chart', temp_warn: 'bell', game_mode: 'game', chg_pause: 'power', bus_cap: 'mem', screen_res: 'monitor', f2fs_gc: 'disk', x_dexopt_auto: 'disk', ufs_pm: 'disk',
+    bg_cpuset: 'layers', blur_off: 'blur', charge_cool: 'bolt', cpu_idle: 'moon', wifi_keep: 'signal', soff_radio: 'bed', soff_sensors: 'moon', soff_data: 'dataoff', nr_off: 'signal', wl_hunt: 'lock', alarm_hunt: 'clock', drain_alert: 'bell', hibernate: 'moon', bat_hist: 'chart', temp_warn: 'bell', game_mode: 'game', chg_pause: 'power', bus_cap: 'mem', screen_res: 'monitor', f2fs_gc: 'disk', x_dexopt_auto: 'disk', x_dexopt_new: 'disk', ufs_pm: 'disk',
     vm_tune: 'mem', io_tune: 'pulse', debug_off: 'bug', debug_props: 'term', wakelock_block: 'lock', protect_apps: 'shield',
     app_bucket: 'apps', bg_block: 'ban', bg_data: 'dataoff', app_disable: 'warn', app_freezer: 'snow', doze_aggr: 'bed', devcfg_lock: 'sync', gms_doze: 'gms', scan_off: 'wifioff', loc_throttle: 'pulse',
     net_save: 'signal', standby: 'hour', drain_monitor: 'chart', alarm_quota: 'clock', dozewl_clean: 'apps', fastpair_off: 'signal', ble_soff: 'signal', app_hib: 'moon', low_bat: 'saver', night_saver: 'moon', stats_reduce: 'chart', tracking_off: 'eyeoff', debloat: 'trash', joyose_off: 'game', heat_guard: 'warn',
@@ -322,9 +323,9 @@
   // WebUI's storage; a new version brings its own list)
   var NEW_VER = '2.5.0';
   var NEW_KEYS = ['wl_hunt', 'alarm_hunt', 'low_bat', 'night_saver', 'app_hib', 'drain_monitor', 'alarm_quota',
-    'dozewl_clean', 'fastpair_off', 'ble_soff', 'heat_guard', 'chg_pause', 'ap_lang', 'soff_sensors', 'x_job_limit', 'x_kquiet', 'x_preload', 'bg_data', 'charge_cool'];
+    'dozewl_clean', 'fastpair_off', 'ble_soff', 'heat_guard', 'chg_pause', 'ap_lang', 'soff_sensors', 'x_job_limit', 'x_kquiet', 'x_preload', 'bg_data', 'charge_cool', 'x_dexopt_new'];
   // features changed again later carry their own version (the tag comes back once)
-  var NEW_VER_OF = { chg_pause: '2.5.2', ap_lang: '2.5.5', soff_sensors: '2.5.6', x_job_limit: '2.5.6', x_kquiet: '2.5.6', x_preload: '2.5.8', bg_data: '2.5.8', charge_cool: '2.5.9' };
+  var NEW_VER_OF = { chg_pause: '2.5.2', ap_lang: '2.5.5', soff_sensors: '2.5.6', x_job_limit: '2.5.6', x_kquiet: '2.5.6', x_preload: '2.5.8', bg_data: '2.5.8', charge_cool: '2.5.9', x_dexopt_new: '2.6.1' };
   var NEW_LANGS = ['ar'];
   function newVer(k) { return NEW_VER_OF[k] || NEW_VER; }
   var newSeen = {};
@@ -1093,7 +1094,7 @@
     ['More: Google services', ['x_gms_freeze', 'x_track']],
     ['More: logging', ['x_log_nuke', 'x_diag', 'x_props']],
     ['More: extra power saving', ['x_kpower', 'x_vm_lite', 'x_eas', 'x_eas_cstate', 'x_job_limit', 'x_job_flex', 'x_rpm']],
-    ['More: storage', ['x_cache_auto', 'x_cache_days', 'x_cache_min', 'x_cache_keep', 'x_cache_keep_pkgs', 'x_cache_notify', 'f2fs_gc', 'f2fs_gc_gb', 'f2fs_gc_trim', 'f2fs_gc_temp', 'f2fs_gc_notify', 'x_dexopt_auto', 'x_dexopt_mode', 'x_dexopt_notify']]
+    ['More: storage', ['x_cache_auto', 'x_cache_days', 'x_cache_min', 'x_cache_keep', 'x_cache_keep_pkgs', 'x_cache_notify', 'f2fs_gc', 'f2fs_gc_gb', 'f2fs_gc_trim', 'f2fs_gc_temp', 'f2fs_gc_notify', 'x_dexopt_auto', 'x_dexopt_mode', 'x_dexopt_notify', 'x_dexopt_new', 'x_dexopt_new_mode']]
   ];
 
   function buildConfig() {
@@ -2634,7 +2635,7 @@
       ' echo "kernel=$(uname -r)"; echo "root=$( [ -x /data/adb/ksud ] && /data/adb/ksud -V; magisk -c 2>/dev/null; [ -x /data/adb/apd ] && echo APatch)";' +
       ' echo "== module"; cat $M/module.prop; for x in disable remove update; do [ -e $M/$x ] && echo "flag: $x"; done; echo "last boot: $(cat $D/last_boot 2>/dev/null)";' +
       ' echo "== status"; cat $D/status.conf;' +
-      ' echo "== keepers"; for k in soff_watch bat_watch heat_watch cache_keeper rr_watch cpu_watch; do p=$(cat $D/$k.pid 2>/dev/null); [ -n "$p" ] && echo "$k pid=$p $( [ -d /proc/$p ] && echo running || echo stopped)"; done; cat $D/soff_watch.state $D/rr_watch.state $D/compact.state $D/soff_radio.save $D/soff_sensors.save $D/f2fs_gc.state $D/f2fs_gc.meta $D/f2fs_gc.save $D/dexopt_auto.meta $D/dexopt_auto.run $D/boot_tries $D/safe_mode 2>/dev/null; echo "== top battery use"; sh $M/common/topdrain.sh 10 2>&1 | head -n 16; echo "== top battery use, raw dump"; sh $M/common/topdrain.sh raw 2>&1 | head -n 70; echo "== job limit"; dumpsys jobscheduler 2>/dev/null | grep -E "^ *(min_ready_cpu_only_jobs_count|min_ready_non_active_jobs_count|max_cpu_only_job_batch_delay_ms|max_non_active_job_batch_delay_ms|conn_max_connectivity_job_batch_delay_ms)=";' +
+      ' echo "== keepers"; for k in soff_watch bat_watch heat_watch cache_keeper rr_watch cpu_watch; do p=$(cat $D/$k.pid 2>/dev/null); [ -n "$p" ] && echo "$k pid=$p $( [ -d /proc/$p ] && echo running || echo stopped)"; done; cat $D/soff_watch.state $D/rr_watch.state $D/compact.state $D/soff_radio.save $D/soff_sensors.save $D/f2fs_gc.state $D/f2fs_gc.meta $D/f2fs_gc.save $D/dexopt_auto.meta $D/dexopt_auto.run $D/dexopt_new.snap $D/dexopt_new.pending $D/dexopt_new.run $D/boot_tries $D/safe_mode 2>/dev/null; echo "== top battery use"; sh $M/common/topdrain.sh 10 2>&1 | head -n 16; echo "== top battery use, raw dump"; sh $M/common/topdrain.sh raw 2>&1 | head -n 70; echo "== job limit"; dumpsys jobscheduler 2>/dev/null | grep -E "^ *(min_ready_cpu_only_jobs_count|min_ready_non_active_jobs_count|max_cpu_only_job_batch_delay_ms|max_non_active_job_batch_delay_ms|conn_max_connectivity_job_batch_delay_ms)=";' +
       ' echo "== config"; cat $D/config.conf;' +
       ' echo "== battery"; dumpsys battery 2>/dev/null;' +
       ' echo "== cache keep log"; cat $D/cache_keep.log 2>/dev/null;' +
@@ -3027,7 +3028,7 @@
   /* keeper status: which background keepers run now (pid file + /proc), tap to open */
   var KS = [
     { p: 'soff_watch', n: 'soff_watch', st: 'soff_watch.state', k: 'screen-off', t: 'Screen-off keeper',
-      on: ['wifi_keep', 'x_compact', 'soff_radio', 'soff_data', 'nr_off', 'drain_alert', 'wl_hunt', 'alarm_hunt', 'hibernate', 'f2fs_gc', 'x_dexopt_auto'] },
+      on: ['wifi_keep', 'x_compact', 'soff_radio', 'soff_data', 'nr_off', 'drain_alert', 'wl_hunt', 'alarm_hunt', 'hibernate', 'f2fs_gc', 'x_dexopt_auto', 'x_dexopt_new'] },
     { p: 'cpu_watch', n: 'cpu_watch', st: 'cpu_watch.state', k: 'cpu', t: 'CPU cap keeper', list: 1 },
     { p: 'rr_watch', n: 'rr_watch', st: 'rr_watch.state', k: 'refresh', t: 'Touch refresh rate keeper', on: ['rr_adapt', 'rr_app'], skAny: 1 },
     { p: 'heat_watch', n: 'heat_watch', st: 'heat_watch.state', k: 'heat', t: 'Heat guard', on: ['heat_guard'], sk: 'heat_guard' },

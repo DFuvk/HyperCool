@@ -1192,7 +1192,14 @@
   "Where the phone has the smart_chg switch (Xiaomi), Bypass Charging uses it again whenever the battery is under 80%, instead of staying on mtbf_current.": "",
   "Faster WebUI start": "",
   "The WebUI opens faster from the root manager. Slow readings (idle drain, refresh rates, Monet) now run in the background, so you can tap around while they load, and the last idle drain shows at once.": "",
-  "Optimize apps has two new buttons: Run now starts the dexopt job Android runs by itself while idle and charging, and Clean old files removes compiled files Android no longer needs. They show only when the ROM supports them.": ""
+  "Optimize apps has two new buttons: Run now starts the dexopt job Android runs by itself while idle and charging, and Clean old files removes compiled files Android no longer needs. They show only when the ROM supports them.": "",
+  "Optimize new and updated apps (dex2oat)": "",
+  "Newly installed or updated apps are compiled while the screen is off, one at a time, without force.": "",
+  "After you turn it on, only apps installed or updated from then on are compiled. Runs 10 min after screen-off, one app at a time, using Compile mode; skips while another optimizer or F2FS GC runs. Same start limits as Auto optimize apps: under 40°C with the charger or 40% battery; stops at 45°C, 15%, screen-on or under 1 GB free storage. Failed apps are not retried. Uses the result notification setting of Auto optimize apps.": "",
+  "Automatic dex2oat for new and updated apps": "",
+  "Off by default. After you turn it on, apps installed or updated from then on are compiled while the screen is off, one at a time, without force. It uses the same start limits as Auto optimize apps, and failed apps are not retried.": "",
+  "Recent activity for automatic runs": "",
+  "The result of the new/updated apps optimization now shows in Recent activity, separate from the weekly App optimization (auto). Android's own optimizer (Optimize apps, Run now) also logs its result there when it finishes, fails or is stopped.": ""
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "",
