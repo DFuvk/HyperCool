@@ -40,7 +40,10 @@ cmd() {
   echo "cmd $*" >> "$TEST_LOG"
   case "$1 $2 $3" in
     "package list packages"*)
-      cat "$D/pkg/cmd_list.txt" 2>/dev/null || cat "$D/pkg/pm_list.txt" 2>/dev/null
+      case "$*" in
+        *--show-versioncode*) cat "$D/pkg/cmd_list.txt" 2>/dev/null || cat "$D/pkg/pm_list.txt" 2>/dev/null ;;
+        *) cat "$D/pkg/pm_list.txt" 2>/dev/null ;;
+      esac
       ;;
     "package compile"*)
       # record compile call
@@ -1033,6 +1036,93 @@ package:com.app.e"
   check "baseline updated" 'grep -q "^com.app.f|3$" "$D/dexopt_new.snap"'
 }
 
+test_19_source_switch_no_mass_queue() {
+  echo "=== Test 19: switching scan source does not queue every app ==="
+  reset_env
+  setup_base_fixtures
+  setup_pkg_fixtures base
+
+  export HC_DATA="$D" MODDIR="$ROOT/new" HC_DXSH="$SH_DEXOPT" HC_KLOG="$D/klog.log"
+  export HC_SYS="/sys" HC_PS="$HC_SYS/class/power_supply" HC_PROC="/proc"
+  export HC_BAT="$HC_PS/battery" HC_POWER="/sys/power" HC_DATA_MNT="/data"
+
+  . "$SH_DXAUTO"
+  dxn_reconcile
+  check "seeded from the primary path" 'grep -q "^com.app.a|10$" "$D/dexopt_new.snap"'
+
+  # cmd/pm temporarily return no version codes: the dumpsys path is used, with timestamps
+  write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a
+package:com.app.b
+package:com.app.c"
+  write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (1):
+    versionCode=10 minSdk=21
+    lastUpdateTime=2026-12-18 10:20:30
+  Package [com.app.b] (2):
+    versionCode=5 minSdk=21
+    lastUpdateTime=2026-12-18 10:20:30
+  Package [com.app.c] (3):
+    versionCode=20 minSdk=21
+    lastUpdateTime=2026-12-18 10:20:30"
+  echo_to_file "1000060" "$D/fake_time"
+  dxn_reconcile
+  check "no app queued by the source switch" '[ ! -s "$D/dexopt_new.pending" ]'
+  check "baseline keeps the timestamp" 'grep -q "^com.app.a|10@20261218102030$" "$D/dexopt_new.snap"'
+
+  # the primary path comes back: still no queue
+  setup_pkg_fixtures base
+  echo_to_file "1000120" "$D/fake_time"
+  dxn_reconcile
+  check "no app queued when the primary path returns" '[ ! -s "$D/dexopt_new.pending" ]'
+
+  # a same-versionCode update is still caught when both sides have a timestamp
+  write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a
+package:com.app.b
+package:com.app.c"
+  write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (1):
+    versionCode=10 minSdk=21
+    lastUpdateTime=2027-01-02 03:04:05
+  Package [com.app.b] (2):
+    versionCode=5 minSdk=21
+    lastUpdateTime=2026-12-18 10:20:30
+  Package [com.app.c] (3):
+    versionCode=20 minSdk=21
+    lastUpdateTime=2026-12-18 10:20:30"
+  echo_to_file "1000180" "$D/fake_time"
+  dxn_reconcile
+  check "same versionCode, newer timestamp is queued" 'grep -q "^com.app.a|10@20270102030405$" "$D/dexopt_new.pending"'
+  check "other apps are not queued" '! grep -q "^com.app.b|" "$D/dexopt_new.pending"'
+}
+
+test_20_start_drops_disabled() {
+  echo "=== Test 20: a disabled app in pending is dropped before the run ==="
+  reset_env
+  setup_base_fixtures
+  setup_pkg_fixtures base
+
+  export HC_DATA="$D" MODDIR="$ROOT/new" HC_DXSH="$SH_DEXOPT" HC_KLOG="$D/klog.log"
+  export HC_SYS="/sys" HC_PS="$HC_SYS/class/power_supply" HC_PROC="/proc"
+  export HC_BAT="$HC_PS/battery" HC_POWER="/sys/power" HC_DATA_MNT="/data"
+
+  . "$SH_DXAUTO"
+  # b is disabled (not in the enabled list), a is fine
+  write_fixture "$D/pkg/pm_list.txt" "package:com.app.a
+package:com.app.c"
+  write_fixture "$D/dexopt_new.pending" "com.app.a|10
+com.app.b|5"
+  dxn_start speed
+  check "list has only the enabled app" '[ "$(cat "$D/dexopt.list")" = "com.app.a" ]'
+  check "disabled app dropped from pending" '! grep -q "^com.app.b|" "$D/dexopt_new.pending"'
+  check "enabled app stays pending until the run settles" 'grep -q "^com.app.a|" "$D/dexopt_new.pending"'
+  _w=0; while [ "$_w" -lt 50 ] && [ -f "$D/dexopt_new.run" ]; do sleep 0.1; _w=$((_w + 1)); done
+  rm -rf "$D/dexopt"
+
+  # pending with only a disabled app: nothing starts
+  write_fixture "$D/dexopt_new.pending" "com.app.b|5"
+  dxn_start speed
+  check "no marker for an empty run" '[ ! -f "$D/dexopt_new.run" ]'
+  check "pending cleaned" '[ ! -s "$D/dexopt_new.pending" ]'
+}
+
 # ===================================================================
 # RUN TESTS (only when executed directly, not when sourced for debugging)
 # ===================================================================
@@ -1057,6 +1147,8 @@ test_15_weekly_log_unchanged
 test_16_interrupted_run_keeps_unattempted
 test_17_wiring
 test_18_new_unreadable_is_queued_later
+test_19_source_switch_no_mass_queue
+test_20_start_drops_disabled
 
 echo ""
 echo "=== RESULTS ==="

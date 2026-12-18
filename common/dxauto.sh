@@ -195,6 +195,15 @@ dxn_reconcile() {
   : > "$_np"
   # shellcheck disable=SC2016
   awk -F'|' -v so="$_ns" -v po="$_np" '
+    # the scan path can change between checks (cmd list vs dumpsys): only the
+    # versionCode identifies an app across sources, the timestamp exists on dumpsys
+    function vc(x) { sub(/@.*/, "", x); return x }
+    function ts(x) { return (x ~ /@/) ? substr(x, index(x, "@") + 1) : "" }
+    function changed(o, s) {
+      if (vc(o) != vc(s)) return 1
+      if (ts(o) != "" && ts(s) != "" && ts(o) != ts(s)) return 1
+      return 0
+    }
     FILENAME == ARGV[1] { scan[$1] = $2; order[++n] = $1; next }
     FILENAME == ARGV[2] { snap[$1] = $2; next }
     FILENAME == ARGV[3] { pend[$1] = $2; next }
@@ -203,23 +212,25 @@ dxn_reconcile() {
         p = order[i]; s = scan[p]
         if (p in snap) {
           o = snap[p]
+          out = s
           if (s == "") {
             # version unreadable now: keep the old baseline, keep a pending entry
-            print p "|" o > so
+            out = o
             if (p in pend) print p "|" pend[p] > po
+          } else if (o == "") {
+            # was unreadable, readable now: baseline update only, unless it is
+            # already waiting (a new app queued before its version could be read)
+            if (p in pend) print p "|" s > po
+          } else if (changed(o, s)) {
+            # installed or updated: queue (replaces an older pending entry)
+            print p "|" s > po
           } else {
-            print p "|" s > so
-            if (o == "") {
-              # was unreadable, readable now: baseline update only, unless it is
-              # already waiting (a new app queued before its version could be read)
-              if (p in pend) print p "|" s > po
-            } else if (o != s) {
-              # installed or updated: queue (replaces an older pending entry)
-              print p "|" s > po
-            } else if (p in pend) {
-              print p "|" pend[p] > po
-            }
+            # not changed: keep a timestamped baseline when the new source has none,
+            # so a later same-versionCode update is still caught
+            if (ts(o) != "" && ts(s) == "") out = o
+            if (p in pend) print p "|" pend[p] > po
           }
+          print p "|" out > so
         } else {
           # new package: queue it even when the version cannot be read yet
           # (the list only needs the name; a later check fills the version in)
@@ -266,9 +277,19 @@ dxn_check() {
 dxn_start() {
   _mode=$1
   case "$_mode" in speed-profile|speed|everything) ;; *) _mode=speed ;; esac
+  mkdir -p "$DXD"
+
+  # pending may still name an app that was disabled or removed since (the dumpsys
+  # fallback also lists disabled ones): keep only currently enabled packages, so a
+  # stale entry cannot start an empty run at every screen-off
+  cmd package list packages -e 2>/dev/null | sed 's/^package://' | tr -d '\r' | grep -E '^[A-Za-z0-9._]+$' | sort -u > "$DXA/.dxn_en"
+  if [ -s "$DXA/.dxn_en" ]; then
+    awk -F'|' 'NR == FNR { en[$1] = 1; next } ($1 in en)' "$DXA/.dxn_en" "$DXNPEND" > "$DXA/.dxn_pend2" && mv -f "$DXA/.dxn_pend2" "$DXNPEND"
+  fi
+  rm -f "$DXA/.dxn_en"
+  [ -s "$DXNPEND" ] || return 1
 
   # Write pending package names to dexopt.list (one per line)
-  mkdir -p "$DXD"
   awk -F'|' '{print $1}' "$DXNPEND" > "$DXD/list.tmp" && mv -f "$DXD/list.tmp" "$HC_DATA/dexopt.list"
 
   # Launch dexopt.sh with HC_DEXOPT_NEW=1; the child writes its own pid (it keeps it through exec)
