@@ -131,48 +131,38 @@ dxa_stop() {
 # Scan all enabled packages, output package|signature
 # signature: versionCode (preferred), or versionCode@lastUpdateTime (fallback), or empty
 dxn_scan() {
-  _out=""
-  # Prefer cmd package list packages -e --show-versioncode
-  _out=$(cmd package list packages -e --show-versioncode 2>/dev/null | sed 's/^package://')
-  if [ -n "$_out" ] && printf '%s\n' "$_out" | grep -q '|versionCode='; then
-    printf '%s\n' "$_out" | sed 's/|versionCode=/|/' | tr -d '\r'
+  # Both the Android list output ("package:<name> versionCode:<n>") and older shapes
+  # ("package:<name>|versionCode=<n>") are normalized to <name>|<n>.
+  _out=$(cmd package list packages -e --show-versioncode 2>/dev/null | tr -d '\r')
+  _norm=$(printf '%s\n' "$_out" | sed -n 's/^package:\([A-Za-z0-9._]*\).*versionCode[:=]\([0-9][0-9]*\).*/\1|\2/p')
+  if [ -z "$_norm" ]; then
+    _out=$(pm list packages -e --show-versioncode 2>/dev/null | tr -d '\r')
+    _norm=$(printf '%s\n' "$_out" | sed -n 's/^package:\([A-Za-z0-9._]*\).*versionCode[:=]\([0-9][0-9]*\).*/\1|\2/p')
+  fi
+  if [ -n "$_norm" ]; then
+    printf '%s\n' "$_norm"
     return 0
   fi
-  # Fallback: pm list packages -e --show-versioncode
-  _out=$(pm list packages -e --show-versioncode 2>/dev/null | sed 's/^package://')
-  if [ -n "$_out" ] && printf '%s\n' "$_out" | grep -q '|versionCode='; then
-    printf '%s\n' "$_out" | sed 's/|versionCode=/|/' | tr -d '\r'
-    return 0
-  fi
-  # Fallback: dumpsys package packages - parse versionCode and lastUpdateTime
-  _out=$(dumpsys package packages 2>/dev/null)
+  # Fallback: dumpsys package packages (lines look like "  Package [name] (hash):")
+  _out=$(dumpsys package packages 2>/dev/null | tr -d '\r')
   if [ -n "$_out" ]; then
     printf '%s\n' "$_out" | awk '
-      /^Package \[/ {
-        # Flush previous package
-        if (pkg) {
-          if (vc) {
-            if (lu) print pkg "|" vc "@" lu; else print pkg "|" vc
-          } else {
-            # Version not readable - emit with empty signature
-            print pkg "|"
-          }
-        }
-        pkg=$0; gsub(/^Package \[/, "", pkg); gsub(/\].*/, "", pkg);
-        vc=""; lu=""; next
-      }
-      /versionCode=/ { vc=$0; gsub(/.*versionCode=/, "", vc); gsub(/[[:space:]].*/, "", vc); next }
-      /lastUpdateTime=/ { lu=$0; gsub(/.*lastUpdateTime=/, "", lu); gsub(/[[:space:]].*/, "", lu); next }
-      /^$/ || /^[[:space:]]*$/ { next }
-      END {
-        if (pkg) {
-          if (vc) {
-            if (lu) print pkg "|" vc "@" lu; else print pkg "|" vc
-          } else {
-            print pkg "|"
-          }
+      function emit() {
+        if (pkg != "") {
+          if (vc != "") { if (lu != "") print pkg "|" vc "@" lu; else print pkg "|" vc }
+          else print pkg "|"
         }
       }
+      /^[[:space:]]*Package \[/ {
+        emit()
+        pkg = $0
+        sub(/^[[:space:]]*Package \[/, "", pkg)
+        sub(/\].*/, "", pkg)
+        vc = ""; lu = ""; next
+      }
+      /versionCode=/ { vc = $0; sub(/.*versionCode=/, "", vc); sub(/[^0-9].*/, "", vc); next }
+      /lastUpdateTime=/ { lu = $0; sub(/.*lastUpdateTime=/, "", lu); sub(/[^0-9].*/, "", lu); next }
+      END { emit() }
     '
     return 0
   fi
@@ -272,7 +262,7 @@ dxn_check() {
 # Start new optimizer run with given mode
 dxn_start() {
   _mode=$1
-  case "$_mode" in speed|everything) ;; *) _mode=speed-profile ;; esac
+  case "$_mode" in speed-profile|speed|everything) ;; *) _mode=speed ;; esac
 
   # Write pending package names to dexopt.list (one per line)
   mkdir -p "$DXD"

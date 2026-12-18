@@ -84,6 +84,7 @@ def main():
 
     check('features.js has the card', "k: 'x_dexopt_new'" in feat)
     check('features.js has the mode field', "k: 'x_dexopt_new_mode'" in feat)
+    check('new optimizer mode defaults to speed', "k: 'x_dexopt_new_mode', label: 'Compile mode', def: '2'" in feat)
     check('features.js reuses Compile mode', "label: 'Compile mode'" in feat)
     check('changes.js documents x_dexopt_new', '"x_dexopt_new":' in chg)
     check('news.js has the feature entry', 'Automatic dex2oat for new and updated apps' in news)

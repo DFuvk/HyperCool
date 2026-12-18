@@ -152,9 +152,9 @@ check() { # name condition...
 
 setup_base_fixtures() {
   # Basic package list with version codes
-  write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a|versionCode=10
-package:com.app.b|versionCode=5
-package:com.app.c|versionCode=20"
+  write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a versionCode:10
+package:com.app.b versionCode:5
+package:com.app.c versionCode:20"
   write_fixture "$D/pkg/pm_list.txt" "package:com.app.a
 package:com.app.b
 package:com.app.c"
@@ -175,26 +175,26 @@ setup_pkg_fixtures() {
   # $1 = fixture name (base, updated, new_pkg, disabled, no_version)
   case "$1" in
     base)
-      write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a|versionCode=10
-package:com.app.b|versionCode=5
-package:com.app.c|versionCode=20"
+      write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a versionCode:10
+package:com.app.b versionCode:5
+package:com.app.c versionCode:20"
       write_fixture "$D/pkg/pm_list.txt" "package:com.app.a
 package:com.app.b
 package:com.app.c"
       ;;
     updated)
-      write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a|versionCode=11
-package:com.app.b|versionCode=5
-package:com.app.c|versionCode=20"
+      write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a versionCode:11
+package:com.app.b versionCode:5
+package:com.app.c versionCode:20"
       write_fixture "$D/pkg/pm_list.txt" "package:com.app.a
 package:com.app.b
 package:com.app.c"
       ;;
     new_pkg)
-      write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a|versionCode=10
-package:com.app.b|versionCode=5
-package:com.app.c|versionCode=20
-package:com.app.d|versionCode=1"
+      write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a versionCode:10
+package:com.app.b versionCode:5
+package:com.app.c versionCode:20
+package:com.app.d versionCode:1"
       write_fixture "$D/pkg/pm_list.txt" "package:com.app.a
 package:com.app.b
 package:com.app.c
@@ -202,8 +202,8 @@ package:com.app.d"
       ;;
     disabled)
       # Disable com.app.a (the one in pending)
-      write_fixture "$D/pkg/cmd_list.txt" "package:com.app.b|versionCode=5
-package:com.app.c|versionCode=20"
+      write_fixture "$D/pkg/cmd_list.txt" "package:com.app.b versionCode:5
+package:com.app.c versionCode:20"
       write_fixture "$D/pkg/pm_list.txt" "package:com.app.b
 package:com.app.c"
       ;;
@@ -214,16 +214,16 @@ package:com.app.c"
       write_fixture "$D/pkg/pm_list.txt" "package:com.app.a
 package:com.app.b
 package:com.app.c"
-      write_fixture "$D/pkg/dumpsys.txt" "Package [com.app.a] (12345678)
-    versionCode=10
+      write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (12345678):
+    versionCode=10 minSdk=21
     lastUpdateTime=1000000
 
-Package [com.app.b] (12345679)
-    versionCode=5
+  Package [com.app.b] (12345679):
+    versionCode=5 minSdk=21
     lastUpdateTime=1000000
 
-Package [com.app.c] (12345680)
-    versionCode=20
+  Package [com.app.c] (12345680):
+    versionCode=20 minSdk=21
     lastUpdateTime=1000000"
       ;;
     dumpsys_update)
@@ -233,16 +233,16 @@ package:com.app.c"
       write_fixture "$D/pkg/pm_list.txt" "package:com.app.a
 package:com.app.b
 package:com.app.c"
-      write_fixture "$D/pkg/dumpsys.txt" "Package [com.app.a] (12345678)
-    versionCode=10
+      write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (12345678):
+    versionCode=10 minSdk=21
     lastUpdateTime=2000000
 
-Package [com.app.b] (12345679)
-    versionCode=5
+  Package [com.app.b] (12345679):
+    versionCode=5 minSdk=21
     lastUpdateTime=1000000
 
-Package [com.app.c] (12345680)
-    versionCode=20
+  Package [com.app.c] (12345680):
+    versionCode=20 minSdk=21
     lastUpdateTime=1000000"
       ;;
   esac
@@ -453,11 +453,11 @@ test_7_unreadable_version_no_queue() {
 package:com.app.b"
   write_fixture "$D/pkg/pm_list.txt" "package:com.app.a
 package:com.app.b"
-  write_fixture "$D/pkg/dumpsys.txt" "Package [com.app.a] (12345678)
+  write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (12345678):
     # no versionCode
 
-Package [com.app.b] (12345679)
-    versionCode=5
+  Package [com.app.b] (12345679):
+    versionCode=5 minSdk=21
     lastUpdateTime=1000000"
 
   export HC_DATA="$D"
@@ -480,12 +480,12 @@ Package [com.app.b] (12345679)
   check "pending is empty" '[ ! -s "$D/dexopt_new.pending" ]'
 
   # Now com.app.a gets a readable version - should not queue (baseline update only)
-  write_fixture "$D/pkg/dumpsys.txt" "Package [com.app.a] (12345678)
-    versionCode=10
+  write_fixture "$D/pkg/dumpsys.txt" "  Package [com.app.a] (12345678):
+    versionCode=10 minSdk=21
     lastUpdateTime=2000000
 
-Package [com.app.b] (12345679)
-    versionCode=5
+  Package [com.app.b] (12345679):
+    versionCode=5 minSdk=21
     lastUpdateTime=1000000"
   echo_to_file "1000060" "$D/fake_time"
   dxn_reconcile
@@ -617,7 +617,7 @@ test_9_start_invokes_dexopt_correctly() {
   # Test invalid mode defaults to speed-profile
   dxn_start invalid
   wait_state
-  check "invalid mode falls back to speed-profile" 'grep -q "^mode=speed-profile$" "$D/dexopt/state"'
+  check "invalid mode falls back to speed (the default)" 'grep -q "^mode=speed$" "$D/dexopt/state"'
   wait_gone
 }
 
@@ -693,10 +693,10 @@ fail|com.app.d"
   echo_to_file "1000060" "$D/fake_time"
   dxn_reconcile
   # com.app.a updated, com.app.d still installed
-  write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a|versionCode=11
-package:com.app.b|versionCode=5
-package:com.app.c|versionCode=20
-package:com.app.d|versionCode=1"
+  write_fixture "$D/pkg/cmd_list.txt" "package:com.app.a versionCode:11
+package:com.app.b versionCode:5
+package:com.app.c versionCode:20
+package:com.app.d versionCode:1"
   echo_to_file "1000120" "$D/fake_time"
   dxn_reconcile
   check "pending has 2 entries" "[ $(wc -l < "$D/dexopt_new.pending") -eq 2 ]"
@@ -948,7 +948,7 @@ test_17_wiring() {
   echo "=== Test 17: keeper / lifecycle wiring ==="
   _sw=$(cat "$SRC/common/soff_watch.sh")
   _fn=$(cat "$SRC/common/functions.sh")
-  check "keeper takes DXNF/DXNFM args" 'printf "%s\n" "$_sw" | grep -q "DXNF=\${30:-0} DXNFM=\${31:-speed-profile}"'
+  check "keeper takes DXNF/DXNFM args" 'printf "%s\n" "$_sw" | grep -q "DXNF=\${30:-0} DXNFM=\${31:-speed}"'
   check "keeper sources dxauto for either feature" 'printf "%s\n" "$_sw" | grep -q "\[ \"\$DXF\" = 1 \] || \[ \"\$DXNF\" = 1 \]"'
   check "keeper calls dxn_check" 'printf "%s\n" "$_sw" | grep -q "dxn_check"'
   check "keeper starts via dxn_start" 'printf "%s\n" "$_sw" | grep -q "dxn_start \"\$DXNFM\""'
@@ -957,7 +957,7 @@ test_17_wiring() {
   check "keeper stops at startup" 'printf "%s\n" "$_sw" | grep -q "dxn_stop restart"'
   check "keeper gives the weekly job the slot first" 'printf "%s\n" "$_sw" | grep -q "_xnow"'
   check "functions detects x_dexopt_new" 'printf "%s\n" "$_fn" | grep -q "on x_dexopt_new && _dxnf=1"'
-  check "functions maps x_dexopt_new_mode" 'printf "%s\n" "$_fn" | grep -q "x_dexopt_new_mode 1"'
+  check "functions maps x_dexopt_new_mode" 'printf "%s\n" "$_fn" | grep -q "cfg x_dexopt_new_mode 2"'
   check "functions clears state when off" 'printf "%s\n" "$_fn" | grep -q "dxn_clear off"'
   check "functions passes the new args to the keeper" 'printf "%s\n" "$_fn" | grep -q "\"\$_dxnf\" \"\$_dxfm\" >/dev/null"'
   check "functions reports applied" 'printf "%s\n" "$_fn" | grep -q "st x_dexopt_new applied"'
@@ -966,7 +966,7 @@ test_17_wiring() {
   check "restore stops the feature-owned run" 'grep -q "_hc_dxn_stop" "$SRC/common/restore.sh"'
   check "uninstall clears the new state" 'grep -q "dxn_clear uninstall" "$SRC/uninstall.sh"'
   check "service description includes the feature" 'grep -q "on x_dexopt_new" "$SRC/service.sh"'
-  check "default.conf has the settings" 'grep -q "^x_dexopt_new=0$" "$SRC/common/default.conf" && grep -q "^x_dexopt_new_mode=1$" "$SRC/common/default.conf"'
+  check "default.conf has the settings" 'grep -q "^x_dexopt_new=0$" "$SRC/common/default.conf" && grep -q "^x_dexopt_new_mode=2$" "$SRC/common/default.conf"'
   check "no preset enables it" '! grep -q "x_dexopt_new" "$SRC/webroot/js/data/presets.js" 2>/dev/null'
 }
 

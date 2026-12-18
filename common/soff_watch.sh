@@ -13,7 +13,7 @@
 # and 5G off after a screen-off (NRS=1, NRMIN minutes: common/nr.sh, shared with Heat guard)
 # and the screen-off drain check (DRA=1: notification on high drain, the app that held wake locks the longest)
 # and F2FS garbage collection (GCF=1: screen off 10 min, once a week, battery under GCT-5 C; GCGB trigger in GB, GCTRIM=1 adds fstrim, GCT stop temperature: common/f2gc.sh)
-PCT=$1 GPU=$2 BST=$3 TCH=$4 CAP=${5:-0} PROF=${6:-1} WIFI=${7:-0} COMPACT=${8:-0} RADIO=${9:-0} RBT=${10:-0} RMIN=${11:-15} GCF=${12:-0} GCGB=${13:-4} GCTRIM=${14:-1} GCT=${15:-45} DXF=${16:-0} DXM=${17:-speed-profile} DATA=${18:-0} DMIN=${19:-10} DMOB=${20:-1} DNFC=${21:-1} DRA=${22:-0} HIB=${23:-0} NRS=${24:-0} NRMIN=${25:-5} WLH=${26:-0} ALH=${27:-0} SNS=${28:-0} SNMIN=${29:-10} DXNF=${30:-0} DXNFM=${31:-speed-profile}
+PCT=$1 GPU=$2 BST=$3 TCH=$4 CAP=${5:-0} PROF=${6:-1} WIFI=${7:-0} COMPACT=${8:-0} RADIO=${9:-0} RBT=${10:-0} RMIN=${11:-15} GCF=${12:-0} GCGB=${13:-4} GCTRIM=${14:-1} GCT=${15:-45} DXF=${16:-0} DXM=${17:-speed-profile} DATA=${18:-0} DMIN=${19:-10} DMOB=${20:-1} DNFC=${21:-1} DRA=${22:-0} HIB=${23:-0} NRS=${24:-0} NRMIN=${25:-5} WLH=${26:-0} ALH=${27:-0} SNS=${28:-0} SNMIN=${29:-10} DXNF=${30:-0} DXNFM=${31:-speed}
 HC_DATA=/data/adb/hypercool
 MODDIR=/data/adb/modules/hypercool
 PIDF=$HC_DATA/soff_watch.pid

@@ -903,8 +903,8 @@ f_soff_prof() {
   _nrs=${HC_NRS:-0}; _nrm=${HC_NRMIN:-5}
   _dxm=speed-profile
   case "$(cfg x_dexopt_mode 1)" in 2) _dxm=speed ;; 3) _dxm=everything ;; esac
-  _dxfm=speed-profile
-  case "$(cfg x_dexopt_new_mode 1)" in 2) _dxfm=speed ;; 3) _dxfm=everything ;; esac
+  _dxfm=speed
+  case "$(cfg x_dexopt_new_mode 2)" in 1) _dxfm=speed-profile ;; 3) _dxfm=everything ;; esac
   # Doze whitelist entries added by older builds (Deep Doze option)
   # shellcheck disable=SC2013
   for _p in $(grep "^soff_prof|wl|" "$HC_ROMBAK" 2>/dev/null | cut -d'|' -f4); do hc_wl_release soff_prof "$_p"; done
