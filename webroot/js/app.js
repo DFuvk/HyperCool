@@ -96,6 +96,38 @@
     });
   }
 
+  // Slow commands (dumpsys) run in the background and write to a file; the page reads the file back with
+  // quick calls. The root manager's exec can hold the whole page still until its command ends, so a
+  // 10 s dumpsys would freeze every tap for 10 s. Same result shape as exec().
+  var bgRuns = {};
+  function execBg(name, cmd) {
+    if (!HAS_KSU) return exec(cmd);
+    if (bgRuns[name]) return bgRuns[name];
+    var f = DATA + '/ui_' + name, tag = 'HC_BG_' + name.toUpperCase() + '_EOF';
+    var run = 'sh "$0" > "${0%.sh}.tmp" 2>/dev/null; mv -f "${0%.sh}.tmp" "${0%.sh}.out"';
+    var start = 'mkdir -p ' + DATA + '; rm -f ' + f + '.out ' + f + '.tmp; cat > ' + f + '.sh <<\'' + tag + '\'\n' + cmd + '\n' + tag + '\n' +
+      'if command -v setsid >/dev/null 2>&1; then setsid nohup sh -c \'' + run + '\' ' + f + '.sh >/dev/null 2>&1 </dev/null & ' +
+      'else nohup sh -c \'' + run + '\' ' + f + '.sh >/dev/null 2>&1 </dev/null & fi; true';
+    var p = exec(start).then(function () {
+      return new Promise(function (resolve) {
+        var waited = 0, gap = 800;
+        (function poll() {
+          setTimeout(function () {
+            waited += gap; gap = Math.min(gap + 400, 3000);
+            exec('[ -f ' + f + '.out ] && { cat ' + f + '.out; echo @@BGDONE; }').then(function (r) {
+              var o = String(r.stdout || ''), i = o.lastIndexOf('@@BGDONE');
+              if (i >= 0) { resolve({ errno: 0, stdout: o.slice(0, i), stderr: '' }); return; }
+              if (waited > 60000) { resolve({ errno: 1, stdout: '', stderr: 'The reading took too long.' }); return; }
+              poll();
+            });
+          }, gap);
+        })();
+      });
+    }).then(function (r) { delete bgRuns[name]; return r; });
+    bgRuns[name] = p;
+    return p;
+  }
+
   /* helpers */
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -1299,7 +1331,6 @@
       'echo @@GPUF; K=/sys/class/kgsl/kgsl-3d0; if [ -d $K ]; then echo "list=$(cat $K/gpu_available_frequencies 2>/dev/null) $(cat $K/devfreq/available_frequencies 2>/dev/null)"; echo "now=$(cat $K/max_gpuclk 2>/dev/null)"; ' +
         'else for d in /sys/class/devfreq/*; do case "${d##*/}" in *mali*|*gpu*|*GPU*) if [ -f $d/available_frequencies ]; then echo "list=$(cat $d/available_frequencies)"; echo "now=$(cat $d/max_freq)"; break; fi ;; esac; done; fi',
       'echo @@ZRAM; Z=/sys/block/zram0; if [ -f $Z/disksize ]; then echo "algs=$(cat $Z/comp_algorithm 2>/dev/null)"; echo "size=$(cat $Z/disksize 2>/dev/null)"; echo "prio=$(grep "/zram0[[:space:]]" /proc/swaps | tr -s " \t" " " | cut -d " " -f5)"; fi',
-      'echo @@RR; echo "modes=$(dumpsys display 2>/dev/null | grep -m 1 -i supportedModes | grep -o "fps=[0-9]*" | cut -d= -f2 | sort -un | tr "\\n" " ")"',
       'echo @@INFO',
       'echo "model=$(getprop ro.product.marketname)"',
       'echo "model2=$(getprop ro.product.model)"',
@@ -1339,7 +1370,7 @@
       freqNow = parseKV(sec.FREQ);
       fillGpu(parseKV(sec.GPUF));
       fillZram(parseKV(sec.ZRAM));
-      fillRr(parseKV(sec.RR));
+      if (rrMemo) fillRr(rrMemo);
       var cu = parseKV(sec.CUSTOM);
       CUSTOM = Object.keys(cu).length ? cu : null;
       renderPresets();
@@ -1363,15 +1394,13 @@
       renderCal(sec.CAL);
       renderCache(sec.CACHE);
       renderSummary(sec.BOOT);
-      loadDrain();
-      loadBcal();
-      loadKeepers(true);
       syncInputs();
       $('loaderr').hidden = true;
       // values normalised on load (clamping) are not "unsaved changes"
       saved = copy(cfg);
       loadingCfg = false;
       updateDirty();
+      loadSecondary();
     }).catch(function (e) {
       loadingCfg = false;
       $('dev').textContent = 'Settings not loaded';
@@ -1380,6 +1409,32 @@
         ' Check that HyperCool is installed, then try again.';
       $('loaderr').hidden = false;
     });
+  }
+
+  /* what the first paint does not need runs after it, the quick reads first and the slow ones (dumpsys)
+     last: each exec is a new root shell, and all of them at once starve the first read */
+  var rrMemo = null, dxFirst = true;
+  try {
+    var rrc = parseKV(localStorage.getItem('hc_rr') || '');
+    if (rrc.modes) rrMemo = rrc;
+  } catch (e) { /* no storage */ }
+  function loadRr() {
+    if (!HAS_KSU) return Promise.resolve();
+    return execBg('rr', 'echo "modes=$(dumpsys display 2>/dev/null | grep -m 1 -i supportedModes | grep -o "fps=[0-9]*" | cut -d= -f2 | sort -un | tr "\\n" " ")"').then(function (r) {
+      var o = parseKV(r.stdout);
+      if (!o.modes || (rrMemo && String(rrMemo.modes).trim() === o.modes.trim())) return;
+      rrMemo = o;
+      try { localStorage.setItem('hc_rr', 'modes=' + o.modes); } catch (e) { /* no storage */ }
+      fillRr(o);
+      syncInputs();
+    });
+  }
+  function loadSecondary() {
+    function safe(p) { return Promise.resolve(p).catch(function () {}); }
+    var quick = [safe(loadBcal()), safe(loadKeepers(true))];
+    if (dxFirst) { dxFirst = false; quick.push(safe(dxPoll())); }
+    monetRefresh();
+    Promise.all(quick).then(function () { safe(loadRr()); safe(loadDrain()); safe(artCaps()); });
   }
 
   function sensCmd() {
@@ -1584,12 +1639,22 @@
       o.hours.toFixed(1) + ' h</b> screen off, <b>' + (Math.round(o.pct * 10) / 10) + '%</b> battery lost' +
       (o.src === 'today' ? ' (today, ' + o.steps + ' screen-off steps).' : ' (since the last full charge).');
   }
+  var drainCached = false;
   function loadDrain() {
-    if (!HAS_KSU) { showDrain(null); return; }
-    exec(DRAIN_CMD).then(function (r) {
+    if (!HAS_KSU) { showDrain(null); return Promise.resolve(); }
+    // the last reading (under 6 h old) is shown at once while the slow dumpsys runs again
+    if (!drainCached) {
+      drainCached = true;
+      try {
+        var dc = JSON.parse(localStorage.getItem('hc_drain') || 'null');
+        if (dc && dc.s && Date.now() - dc.t < 21600000) { var co = parseDrain(dc.s); showDrain(co); kpDays(co.days); }
+      } catch (e) { /* no storage or old data */ }
+    }
+    return execBg('drain', DRAIN_CMD).then(function (r) {
       var o = parseDrain(r.stdout);
       showDrain(o, r.errno ? (r.stderr || '').trim() : '');
       kpDays(o.days);
+      try { if (!r.errno && r.stdout) localStorage.setItem('hc_drain', JSON.stringify({ t: Date.now(), s: r.stdout })); } catch (e) { /* no storage */ }
     });
   }
 
@@ -1649,8 +1714,8 @@
     $('bcal-btn').dataset.act = act ? '1' : '';
   }
   function loadBcal() {
-    if (!HAS_KSU) { bcalShow({}); return; }
-    exec(bcalCmd()).then(function (r) { bcalShow(parseKV(r.stdout)); });
+    if (!HAS_KSU) { bcalShow({}); return Promise.resolve(); }
+    return exec(bcalCmd()).then(function (r) { bcalShow(parseKV(r.stdout)); });
   }
   function bcalStart() {
     var del = $('bcal-del').checked, m = '/data/adb/modules/' + MODID;
@@ -3530,6 +3595,7 @@
     else if (phase === 'stopped') hint = DX_WHY[why] || 'Stopped';
     else hint = 'Not run yet.';
     $('dx-hint').textContent = hint;
+    artLock();
   }
   function dxPoll() {
     if (!HAS_KSU) return Promise.resolve();
@@ -3564,7 +3630,6 @@
       $(id).addEventListener('change', function () { dxSave(); dxLayout(); });
     });
     dxLayout();
-    dxPoll();
   }
   $('dx-pick').onclick = function () {
     openPicker({ custom: {
@@ -3575,6 +3640,7 @@
   };
   $('dx-start').onclick = function () {
     if (!HAS_KSU) return;
+    if (art.phase === 'running') { snack('Android\'s optimizer is running. Stop it first.'); return; }
     var mode = $('dx-mode').value, jobs = $('dx-jobs').value, force = (mode !== 'reset' && $('dx-force').checked) ? 1 : 0;
     var picked = $('dx-scope').value === 'sel';
     if (picked && !dx.sel.length) { snack('Choose apps first, then start.'); return; }
@@ -3602,6 +3668,107 @@
   $('dx-stop').onclick = function () {
     $('dx-stop').disabled = true;
     exec(DX_SH + ' stop; ' + DX_SH + ' poll 2>/dev/null').then(function (r) { dxRender(dxParse(r.stdout)); snack('Stopping after the current apps'); });
+  };
+
+
+  /* Android's own optimizer (pm art): the system dexopt job and the cleanup of old compiled files */
+  var ART_SH = 'sh /data/adb/modules/' + MODID + '/common/art.sh';
+  var art = { timer: null, run: false, clean: false, phase: 'none', busy: false };
+  var ART_WHY = { user: 'Stopped by you', battery: 'Stopped: battery at 15% or lower and not charging (or the level could not be read)',
+    storage: 'Stopped: less than 1 GB free storage (or it could not be read)', hot: 'Stopped: battery too warm or the temperature could not be read',
+    timeout: 'Stopped after 3 hours', busy: 'Optimize apps is running, wait until it ends', unsupported: 'This ROM has no such job', killed: 'Interrupted' };
+  var ART_IDLE = 'Starts the job Android runs by itself while idle and charging. Clean old files removes compiled files Android no longer needs.';
+  function artLock() {
+    var dxr = dx.phase === 'running', ar = art.phase === 'running';
+    $('dx-start').disabled = ar;
+    $('art-run').disabled = dxr || art.busy;
+    $('art-clean').disabled = dxr || ar || art.busy;
+  }
+  function artRender(s) {
+    var running = s.phase === 'running' && s.alive === '1';
+    var phase = running ? 'running' : (s.phase === 'running' ? 'stopped' : s.phase || 'none');
+    var why = s.phase === 'running' && !running ? 'killed' : s.reason;
+    art.phase = running ? 'running' : 'idle';
+    $('art-run').hidden = !art.run || running;
+    $('art-clean').hidden = !art.clean || running;
+    $('art-stop').hidden = !running;
+    $('art-stop').disabled = s.stopreq === '1';
+    $('art-stop').textContent = s.stopreq === '1' ? 'Stopping\u2026' : 'Stop';
+    var hint;
+    if (running) hint = s.stopreq === '1' ? 'Stopping. Android may finish the app it is compiling.' :
+      'Running since ' + fmtTime(parseInt(s.start, 10) || 0) + '. HyperCool stops it at 48\u00B0C, at 15% battery without a charger, under 1 GB free storage or after 3 hours.';
+    else if (phase === 'done') hint = 'Finished ' + fmtTime(parseInt(s.end, 10) || 0) + '.';
+    else if (phase === 'failed') hint = s.reason ? 'Failed: ' + s.reason : 'Failed';
+    else if (phase === 'stopped') hint = ART_WHY[why] || 'Stopped';
+    else hint = ART_IDLE;
+    $('art-hint').textContent = hint;
+    artLock();
+  }
+  function artPoll() {
+    if (!HAS_KSU) return Promise.resolve();
+    return exec(ART_SH + ' poll 2>/dev/null').then(function (r) {
+      if (r.errno) return;
+      var s = parseKV(r.stdout);
+      artRender(s);
+      if (art.phase === 'running') { if (!art.timer) art.timer = setInterval(function () { if (!document.hidden) artPoll(); }, 3000); }
+      else if (art.timer) { clearInterval(art.timer); art.timer = null; }
+    });
+  }
+  function artCaps() {
+    if (!HAS_KSU) return Promise.resolve();
+    return execBg('artcaps', ART_SH + ' caps 2>/dev/null').then(function (r) {
+      if (r.errno) return;
+      var o = parseKV(r.stdout);
+      art.run = o.run === 'art' || o.run === 'legacy';
+      art.clean = o.clean === '1';
+      $('art-sec').hidden = !(art.run || art.clean);
+      if (art.run) return artPoll();
+      artRender({ phase: 'none' });
+    });
+  }
+  $('art-run').onclick = function () {
+    if (!HAS_KSU) return;
+    modal('Run Android\'s optimizer now?',
+      'Starts the same dexopt job Android runs by itself while the phone is idle and charging. It compiles only the apps Android thinks need it, so it can be short or take a long time, and the phone can get warm. ' +
+      'HyperCool stops it at 48\u00B0C, at 15% battery without a charger, under 1 GB free storage or after 3 hours. Stop ends it early, and Android may finish the app it is compiling.', [
+      { label: 'Cancel' },
+      { label: 'Run', primary: true, fn: function () {
+        art.busy = true; artLock();
+        exec('(nohup ' + ART_SH + ' run >/dev/null 2>&1 &); true').then(function () {
+          art.busy = false;
+          snack('Optimizer started');
+          setTimeout(artPoll, 1500);
+        });
+      } }
+    ]);
+  };
+  $('art-stop').onclick = function () {
+    $('art-stop').disabled = true;
+    exec(ART_SH + ' stop; ' + ART_SH + ' poll 2>/dev/null').then(function (r) { artRender(parseKV(r.stdout)); snack('Stopping'); });
+  };
+  $('art-clean').onclick = function () {
+    if (!HAS_KSU) return;
+    modal('Clean old compiled files?',
+      'Android removes obsolete compiled files, such as those left by apps that are no longer installed.', [
+      { label: 'Cancel' },
+      { label: 'Clean', primary: true, fn: function () {
+        art.busy = true; artLock();
+        $('art-hint').textContent = 'Cleaning\u2026';
+        execBg('artclean', ART_SH + ' clean 2>&1').then(function (r) {
+          art.busy = false;
+          var o = String(r.stdout || ''), rc = (o.match(/(?:^|\n)rc=(\d+)/) || [])[1], msg, bad = false;
+          var b = o.match(/Freed\s+(\d+)\s+bytes/);
+          if (/^busy\s*$/m.test(o)) msg = 'Optimizing is running, wait until it ends';
+          else if (/^none\s*$/m.test(o)) msg = 'This ROM has no such cleanup';
+          else if (r.errno || rc !== '0') { bad = true; msg = 'Cleanup failed: ' + (o.split('\n')[0] || '').slice(0, 100); }
+          else if (b) { var mb = +b[1] / 1048576; msg = 'Done, ' + (mb >= 1 ? mb.toFixed(1) + ' MB' : Math.round(+b[1] / 1024) + ' KB') + ' freed'; }
+          else msg = 'Done';
+          $('art-hint').textContent = msg;
+          snack(msg, bad);
+          artLock();
+        });
+      } }
+    ]);
   };
 
 
@@ -3699,7 +3866,7 @@
     var now = Date.now();
     if (!force && now - monetAt < 4000) return;
     monetAt = now;
-    exec('sh /data/adb/modules/' + MODID + '/common/monet.sh').then(function (r) {
+    execBg('monet', 'sh /data/adb/modules/' + MODID + '/common/monet.sh').then(function (r) {
       var j = null;
       try { j = JSON.parse(String(r.stdout).trim().split('\n').pop()); } catch (e) { j = null; }
       if (j) window.HCTheme.setMonet(j);
@@ -3747,7 +3914,6 @@
     if (h && h.classList.contains('active')) loadKeepers();
   });
   apRefresh();
-  monetRefresh();
 
   /* version byline: hide it until the version string is available */
   function syncVerline() {
@@ -3787,11 +3953,12 @@
 
   /* boot */
   try {
-    renderPresets();
     cfg = defaults();
     saved = copy(cfg);
-    render();
+    // the first root read starts before the (slow) page draw; its answer is handled after the draw
     load();
+    renderPresets();
+    render();
     dxInit();
   } catch (e) {
     $('dev').textContent = 'Settings not loaded';

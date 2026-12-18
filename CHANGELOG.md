@@ -1,6 +1,12 @@
 # Changelog
 
-> Current build: **v2.6.0 (260)**.
+> Current build: **v2.6.1 (261)**.
+
+## v2.6.1 (261)
+
+- New: Android's own optimizer in Optimize apps: Run now starts the dexopt job Android runs by itself while idle and charging (`pm art dexopt-packages -r bg-dexopt`, or `cmd package bg-dexopt-job` on older ROMs), and Clean old files runs `pm art cleanup` to remove compiled files Android no longer needs. They show only when the ROM supports them, stop at 48 °C, at 15% battery without a charger, under 1 GB free storage or after 3 hours, and do not run alongside Optimize apps.
+- New: Smart charge below 80%: on phones with the `smart_chg` switch (Xiaomi), Bypass Charging uses it again whenever the battery is under 80%, instead of staying on `mtbf_current`.
+- Changed: Faster WebUI start: slow readings (idle drain, refresh rates, Monet) run in the background so the page can be tapped right away, and the last idle drain shows at once from cache.
 
 ## v2.6.0 (260)
 

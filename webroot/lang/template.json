@@ -1167,7 +1167,31 @@
   "Cooler charging on more phones": "",
   "Older Snapdragon phones now use their own thermal levels. Phones without charger levels get the mA value as their charging current limit, which comes back to stock on Revert.": "",
   "More bypass switches": "",
-  "Bypass Charging also tries the charging switches of Google Pixel, wireless charging and more kernels, and the thermal levels of older Snapdragon phones as a current limit.": ""
+  "Bypass Charging also tries the charging switches of Google Pixel, wireless charging and more kernels, and the thermal levels of older Snapdragon phones as a current limit.": "",
+  "Android's own optimizer": "",
+  "Run now": "",
+  "Clean old files": "",
+  "Starts the job Android runs by itself while idle and charging. Clean old files removes compiled files Android no longer needs.": "",
+  "Android's optimizer is running. Stop it first.": "",
+  "Stopped after 3 hours": "",
+  "Optimize apps is running, wait until it ends": "",
+  "This ROM has no such job": "",
+  "Stopping. Android may finish the app it is compiling.": "",
+  "Run Android's optimizer now?": "",
+  "Starts the same dexopt job Android runs by itself while the phone is idle and charging. It compiles only the apps Android thinks need it, so it can be short or take a long time, and the phone can get warm. HyperCool stops it at 48°C, at 15% battery without a charger, under 1 GB free storage or after 3 hours. Stop ends it early, and Android may finish the app it is compiling.": "",
+  "Run": "",
+  "Optimizer started": "",
+  "Stopping": "",
+  "Clean old compiled files?": "",
+  "Android removes obsolete compiled files, such as those left by apps that are no longer installed.": "",
+  "Cleaning…": "",
+  "Optimizing is running, wait until it ends": "",
+  "This ROM has no such cleanup": "",
+  "Smart charge below 80%": "",
+  "Where the phone has the smart_chg switch (Xiaomi), Bypass Charging uses it again whenever the battery is under 80%, instead of staying on mtbf_current.": "",
+  "Faster WebUI start": "",
+  "The WebUI opens faster from the root manager. Slow readings (idle drain, refresh rates, Monet) now run in the background, so you can tap around while they load, and the last idle drain shows at once.": "",
+  "Optimize apps has two new buttons: Run now starts the dexopt job Android runs by itself while idle and charging, and Clean old files removes compiled files Android no longer needs. They show only when the ROM supports them.": ""
  },
  "patterns": {
   "{0} ({1}–{2}, 0 = keep stock, default {3})": "",
@@ -1180,6 +1204,11 @@
   "Risk: {0}": "",
   "Kernel, {0} only": "",
   "System, {0} only": "",
-  "What's new in v{0}": ""
+  "What's new in v{0}": "",
+  "Running since {0}. HyperCool stops it at 48°C, at 15% battery without a charger, under 1 GB free storage or after 3 hours.": "",
+  "Finished {0}.": "",
+  "Failed: {0}": "",
+  "Cleanup failed: {0}": "",
+  "Done, {0} freed": ""
  }
 }

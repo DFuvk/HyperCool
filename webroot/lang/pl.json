@@ -1117,7 +1117,31 @@
   "Cooler charging on more phones": "Chłodniejsze ładowanie na większej liczbie telefonów",
   "Older Snapdragon phones now use their own thermal levels. Phones without charger levels get the mA value as their charging current limit, which comes back to stock on Revert.": "Starsze telefony ze Snapdragonem używają teraz własnych poziomów termicznych. W telefonach bez poziomów ładowarki wartość w mA staje się limitem prądu ładowania, a po Cofnij wraca wartość fabryczna.",
   "More bypass switches": "Więcej przełączników bypass",
-  "Bypass Charging also tries the charging switches of Google Pixel, wireless charging and more kernels, and the thermal levels of older Snapdragon phones as a current limit.": "Ładowanie bypass próbuje też przełączników ładowania Google Pixel, ładowania bezprzewodowego i innych kerneli, a poziomów termicznych starszych Snapdragonów używa jako limitu prądu."
+  "Bypass Charging also tries the charging switches of Google Pixel, wireless charging and more kernels, and the thermal levels of older Snapdragon phones as a current limit.": "Ładowanie bypass próbuje też przełączników ładowania Google Pixel, ładowania bezprzewodowego i innych kerneli, a poziomów termicznych starszych Snapdragonów używa jako limitu prądu.",
+  "Android's own optimizer": "Własny optymalizator Androida",
+  "Run now": "Uruchom teraz",
+  "Clean old files": "Wyczyść stare pliki",
+  "Starts the job Android runs by itself while idle and charging. Clean old files removes compiled files Android no longer needs.": "Uruchamia zadanie, które Android wykonuje sam w bezczynności i podczas ładowania. Wyczyść stare pliki usuwa skompilowane pliki, których Android już nie potrzebuje.",
+  "Android's optimizer is running. Stop it first.": "Optymalizator Androida działa. Najpierw go zatrzymaj.",
+  "Stopped after 3 hours": "Zatrzymano po 3 godzinach",
+  "Optimize apps is running, wait until it ends": "Optymalizacja aplikacji trwa, poczekaj na koniec",
+  "This ROM has no such job": "Ten ROM nie ma takiego zadania",
+  "Stopping. Android may finish the app it is compiling.": "Zatrzymywanie. Android może dokończyć aplikację, którą właśnie kompiluje.",
+  "Run Android's optimizer now?": "Uruchomić teraz optymalizator Androida?",
+  "Starts the same dexopt job Android runs by itself while the phone is idle and charging. It compiles only the apps Android thinks need it, so it can be short or take a long time, and the phone can get warm. HyperCool stops it at 48°C, at 15% battery without a charger, under 1 GB free storage or after 3 hours. Stop ends it early, and Android may finish the app it is compiling.": "Uruchamia to samo zadanie dexopt, które Android wykonuje sam, gdy telefon jest bezczynny i się ładuje. Kompiluje tylko aplikacje, które według Androida tego potrzebują, więc może trwać krótko lub długo, a telefon może się nagrzać. HyperCool zatrzymuje je przy 48°C, przy 15% baterii bez ładowarki, przy mniej niż 1 GB wolnego miejsca lub po 3 godzinach. Stop kończy je wcześniej, a Android może dokończyć aplikację, którą kompiluje.",
+  "Run": "Uruchom",
+  "Optimizer started": "Optymalizator uruchomiony",
+  "Stopping": "Zatrzymywanie",
+  "Clean old compiled files?": "Wyczyścić stare skompilowane pliki?",
+  "Android removes obsolete compiled files, such as those left by apps that are no longer installed.": "Android usunie przestarzałe skompilowane pliki, np. pozostałe po odinstalowanych aplikacjach.",
+  "Cleaning…": "Czyszczenie…",
+  "Optimizing is running, wait until it ends": "Optymalizacja trwa, poczekaj na koniec",
+  "This ROM has no such cleanup": "Ten ROM nie ma takiego czyszczenia",
+  "Smart charge below 80%": "Inteligentne ładowanie poniżej 80%",
+  "Where the phone has the smart_chg switch (Xiaomi), Bypass Charging uses it again whenever the battery is under 80%, instead of staying on mtbf_current.": "W telefonach z przełącznikiem smart_chg (Xiaomi) Bypass Charging znów go używa, gdy bateria jest poniżej 80%, zamiast zostawać na mtbf_current.",
+  "Faster WebUI start": "Szybszy start WebUI",
+  "The WebUI opens faster from the root manager. Slow readings (idle drain, refresh rates, Monet) now run in the background, so you can tap around while they load, and the last idle drain shows at once.": "WebUI otwiera się szybciej z menedżera root. Wolne odczyty (zużycie w bezczynności, częstotliwości odświeżania, Monet) działają teraz w tle, więc możesz klikać podczas ładowania, a ostatnie zużycie w bezczynności pokazuje się od razu.",
+  "Optimize apps has two new buttons: Run now starts the dexopt job Android runs by itself while idle and charging, and Clean old files removes compiled files Android no longer needs. They show only when the ROM supports them.": "Optymalizacja aplikacji ma dwa nowe przyciski: Uruchom teraz startuje zadanie dexopt, które Android wykonuje sam w bezczynności i podczas ładowania, a Wyczyść stare pliki usuwa skompilowane pliki, których Android już nie potrzebuje. Widać je tylko, gdy ROM je obsługuje."
  },
  "patterns": {
   "Applied without a restart except: {0}. Those still need a restart.": "Zastosowano bez restartu, z wyjątkiem: {0}. Te nadal wymagają restartu.",
@@ -1134,6 +1158,11 @@
   "Risk: {0}": "Ryzyko: {0}",
   "Kernel, {0} only": "Jądro, tylko {0}",
   "System, {0} only": "System, tylko {0}",
-  "What's new in v{0}": "Co nowego w v{0}"
+  "What's new in v{0}": "Co nowego w v{0}",
+  "Running since {0}. HyperCool stops it at 48°C, at 15% battery without a charger, under 1 GB free storage or after 3 hours.": "Działa od {0}. HyperCool zatrzyma je przy 48°C, przy 15% baterii bez ładowarki, przy mniej niż 1 GB wolnego miejsca lub po 3 godzinach.",
+  "Finished {0}.": "Zakończono {0}.",
+  "Failed: {0}": "Błąd: {0}",
+  "Cleanup failed: {0}": "Czyszczenie nie powiodło się: {0}",
+  "Done, {0} freed": "Gotowe, zwolniono {0}"
  }
 }

@@ -1120,7 +1120,31 @@
   "Cooler charging on more phones": "低温充电支持更多手机",
   "Older Snapdragon phones now use their own thermal levels. Phones without charger levels get the mA value as their charging current limit, which comes back to stock on Revert.": "较旧的骁龙手机现在使用自己的温控档位。没有充电档位的手机会把 mA 值用作充电电流上限，还原后恢复原厂值。",
   "More bypass switches": "更多旁路开关",
-  "Bypass Charging also tries the charging switches of Google Pixel, wireless charging and more kernels, and the thermal levels of older Snapdragon phones as a current limit.": "旁路充电还会尝试 Google Pixel、无线充电及更多内核的充电开关，并把较旧骁龙手机的温控档位用作电流限制。"
+  "Bypass Charging also tries the charging switches of Google Pixel, wireless charging and more kernels, and the thermal levels of older Snapdragon phones as a current limit.": "旁路充电还会尝试 Google Pixel、无线充电及更多内核的充电开关，并把较旧骁龙手机的温控档位用作电流限制。",
+  "Android's own optimizer": "Android 自带的优化器",
+  "Run now": "立即运行",
+  "Clean old files": "清理旧文件",
+  "Starts the job Android runs by itself while idle and charging. Clean old files removes compiled files Android no longer needs.": "启动 Android 在空闲且充电时自行运行的任务。清理旧文件会删除 Android 不再需要的已编译文件。",
+  "Android's optimizer is running. Stop it first.": "Android 优化器正在运行。请先停止。",
+  "Stopped after 3 hours": "3 小时后已停止",
+  "Optimize apps is running, wait until it ends": "正在优化应用，请等待完成",
+  "This ROM has no such job": "此 ROM 没有该任务",
+  "Stopping. Android may finish the app it is compiling.": "正在停止。Android 可能会先完成正在编译的应用。",
+  "Run Android's optimizer now?": "现在运行 Android 优化器？",
+  "Starts the same dexopt job Android runs by itself while the phone is idle and charging. It compiles only the apps Android thinks need it, so it can be short or take a long time, and the phone can get warm. HyperCool stops it at 48°C, at 15% battery without a charger, under 1 GB free storage or after 3 hours. Stop ends it early, and Android may finish the app it is compiling.": "启动 Android 在手机空闲且充电时自行运行的同一个 dexopt 任务。它只编译 Android 认为需要的应用，所以可能很快，也可能很久，手机可能发热。HyperCool 会在 48°C、未接充电器且电量 15%、可用存储不足 1 GB 或运行 3 小时后停止它。点“停止”可提前结束，Android 可能会先完成正在编译的应用。",
+  "Run": "运行",
+  "Optimizer started": "优化器已启动",
+  "Stopping": "正在停止",
+  "Clean old compiled files?": "清理旧的已编译文件？",
+  "Android removes obsolete compiled files, such as those left by apps that are no longer installed.": "Android 会删除过时的已编译文件，例如已卸载应用留下的文件。",
+  "Cleaning…": "正在清理…",
+  "Optimizing is running, wait until it ends": "正在优化，请等待完成",
+  "This ROM has no such cleanup": "此 ROM 没有该清理功能",
+  "Smart charge below 80%": "80% 以下使用智能充电",
+  "Where the phone has the smart_chg switch (Xiaomi), Bypass Charging uses it again whenever the battery is under 80%, instead of staying on mtbf_current.": "在有 smart_chg 开关的手机上（小米），电量低于 80% 时 Bypass Charging 会重新使用它，而不是停留在 mtbf_current。",
+  "Faster WebUI start": "WebUI 启动更快",
+  "The WebUI opens faster from the root manager. Slow readings (idle drain, refresh rates, Monet) now run in the background, so you can tap around while they load, and the last idle drain shows at once.": "从 root 管理器打开 WebUI 更快。较慢的读取（待机耗电、刷新率、Monet）现在在后台运行，加载时也能点按其他页面，上次的待机耗电会立即显示。",
+  "Optimize apps has two new buttons: Run now starts the dexopt job Android runs by itself while idle and charging, and Clean old files removes compiled files Android no longer needs. They show only when the ROM supports them.": "“优化应用”新增两个按钮：“立即运行”启动 Android 在空闲且充电时自行运行的 dexopt 任务；“清理旧文件”删除 Android 不再需要的已编译文件。仅在 ROM 支持时显示。"
  },
  "patterns": {
   "Applied without a restart except: {0}. Those still need a restart.": "已在不重启的情况下应用，除以下情况外：{0}。这些仍需要重启。",
@@ -1137,6 +1161,11 @@
   "Risk: {0}": "风险：{0}",
   "Kernel, {0} only": "内核，仅限 {0}",
   "System, {0} only": "系统，仅限 {0}",
-  "What's new in v{0}": "v{0} 更新内容"
+  "What's new in v{0}": "v{0} 更新内容",
+  "Running since {0}. HyperCool stops it at 48°C, at 15% battery without a charger, under 1 GB free storage or after 3 hours.": "自 {0} 起运行。HyperCool 会在 48°C、未接充电器且电量 15%、可用存储不足 1 GB 或 3 小时后停止它。",
+  "Finished {0}.": "已完成 {0}。",
+  "Failed: {0}": "失败：{0}",
+  "Cleanup failed: {0}": "清理失败：{0}",
+  "Done, {0} freed": "完成，释放了 {0}"
  }
 }

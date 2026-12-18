@@ -29,6 +29,8 @@ fi
 # stop a running app optimization (dex2oat); compiled apps stay compiled
 _dp=$(cat "$HC_DATA/dexopt/pid" 2>/dev/null)
 case "$_dp" in ''|*[!0-9]*) ;; *) grep -q dexopt "/proc/$_dp/cmdline" 2>/dev/null && kill "$_dp" 2>/dev/null ;; esac
+_ap=$(cat "$HC_DATA/art/pid" 2>/dev/null)
+case "$_ap" in ''|*[!0-9]*) ;; *) grep -q art.sh "/proc/$_ap/cmdline" 2>/dev/null && kill "$_ap" 2>/dev/null ;; esac
 # give back a cache dir that an interrupted clean left aside
 for _d in /data/user/*/* /data/user_de/*/* /data/media/*/Android/data/*; do
   [ -d "$_d/.hc_keep_cache" ] || continue

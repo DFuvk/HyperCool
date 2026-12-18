@@ -96,6 +96,11 @@ var HC = window.HC || (window.HC = {});
       ['Apply now', 'New button in the bottom bar. Settings that can change live are applied right away, without a reboot: CPU/GPU caps, refresh rate, Heat guard, charging, the keepers and app lists. Turning a cap off restores the stock limits first.'],
       ['Extra logging props off', 'This feature now also clears MIUI/HyperOS log levels and debug switches, vendor kernel, RIL and modem logging, traced perf, StrictMode and ANR reporting.'],
       ['Small fixes', 'Adaptive refresh rate no longer drops to an auto 30 Hz idle rate that could blank the screen, the bottom bar text no longer collides with Save, and the Apply now texts are translated in every language.']
+    ],
+    '2.6.1': [
+      ['Smart charge below 80%', 'Where the phone has the smart_chg switch (Xiaomi), Bypass Charging uses it again whenever the battery is under 80%, instead of staying on mtbf_current.'],
+      ['Faster WebUI start', 'The WebUI opens faster from the root manager. Slow readings (idle drain, refresh rates, Monet) now run in the background, so you can tap around while they load, and the last idle drain shows at once.'],
+      ['Android\'s own optimizer', 'Optimize apps has two new buttons: Run now starts the dexopt job Android runs by itself while idle and charging, and Clean old files removes compiled files Android no longer needs. They show only when the ROM supports them.']
     ]
   };
 })();
