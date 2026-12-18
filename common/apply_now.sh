@@ -160,7 +160,7 @@ for _k in "$@"; do
     screen_res|anim_scale) _run_screen=1 ;;
     saver_policy|saver_vib|saver_constants|saver_trigger|saver_dim|smart_px) _run_saver=1 ;;
     x_cache_auto|x_cache_days|x_cache_min|x_cache_keep|x_cache_keep_pkgs|x_cache_notify) _run_cache=1 ;;
-    wifi_keep|soff_radio|soff_radio_min|soff_radio_bt|soff_data|soff_data_min|soff_data_mobile|soff_data_nfc|soff_sensors|soff_sensors_min|drain_alert|drain_alert_notify|drain_alert_rate|drain_cause|drain_cause_min|wl_hunt|wl_hunt_min|alarm_hunt|alarm_hunt_rate|hibernate|hibernate_min|hibernate_mode|f2fs_gc|f2fs_gc_gb|f2fs_gc_trim|f2fs_gc_temp|f2fs_gc_notify|x_compact|x_dexopt_auto|x_dexopt_mode|x_dexopt_notify) _run_soff=1 ;;
+    wifi_keep|soff_radio|soff_radio_min|soff_radio_bt|soff_data|soff_data_min|soff_data_mobile|soff_data_nfc|soff_sensors|soff_sensors_min|drain_alert|drain_alert_notify|drain_alert_rate|drain_cause|drain_cause_min|wl_hunt|wl_hunt_min|alarm_hunt|alarm_hunt_rate|hibernate|hibernate_min|hibernate_mode|f2fs_gc|f2fs_gc_gb|f2fs_gc_trim|f2fs_gc_temp|f2fs_gc_notify|x_compact|x_dexopt_auto|x_dexopt_mode|x_dexopt_notify|x_dexopt_new|x_dexopt_new_mode) _run_soff=1 ;;
     nr_off|nr_off_soff|nr_off_min|nr_off_heat) _run_soff=1; _run_heat=1; _run_nr=1 ;;
     protect_apps|protect_pkgs) _run_protect=1; _run_bg_block=1; _run_bucket=1; _run_dozewl=1 ;;
     bg_block|bg_block_pkgs|bg_block_exact) _run_bg_block=1; _run_bucket=1 ;;

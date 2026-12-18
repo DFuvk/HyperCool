@@ -123,6 +123,14 @@ if [ -f "$HC_DATA/dexopt_auto.run" ]; then
   # shellcheck source=/dev/null
   [ -f "$MD/common/dxauto.sh" ] && MODDIR=$MD . "$MD/common/dxauto.sh" && dxa_stop uninstall
 fi
+# a new/updated apps optimization that was still going; its state files go too
+if [ -f "$HC_DATA/dexopt_new.run" ] || [ -f "$HC_DATA/dexopt_new.snap" ] || [ -f "$HC_DATA/dexopt_new.pending" ]; then
+  if [ -f "$MD/common/dxauto.sh" ]; then
+    # shellcheck source=/dev/null
+    MODDIR=$MD . "$MD/common/dxauto.sh" && dxn_clear uninstall
+  fi
+  rm -f "$HC_DATA/dexopt_new.run" "$HC_DATA/dexopt_new.snap" "$HC_DATA/dexopt_new.pending" "$HC_DATA"/.dxn_* 2>/dev/null
+fi
 # stop the battery calibration keeper
 _bq=$(cat "$HC_DATA/bcal_watch.pid" 2>/dev/null)
 case "$_bq" in ''|*[!0-9]*) ;; *) grep -q bcal_watch "/proc/$_bq/cmdline" 2>/dev/null && kill "$_bq" 2>/dev/null ;; esac

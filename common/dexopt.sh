@@ -8,9 +8,12 @@
 #   dexopt.sh poll      (progress for the WebUI)
 export PATH=/system/bin:/system/xbin:/vendor/bin:/data/adb/ksu/bin:/data/adb/magisk:"$PATH"
 
-HC_DATA=/data/adb/hypercool
+HC_DATA=${HC_DATA:-/data/adb/hypercool}
+MODDIR=${MODDIR:-/data/adb/modules/hypercool}
 D=$HC_DATA/dexopt
-B=/sys/class/power_supply/battery
+B=${HC_BAT:-/sys/class/power_supply/battery}
+POWER=${HC_POWER:-/sys/power}
+DATA_MNT=${HC_DATA_MNT:-/data}
 WL=hypercool_dexopt
 # guards: pause at 48.0 C, continue at 47.0 C (tenths of a degree)
 T_PAUSE=480
@@ -57,6 +60,8 @@ case "$JOBS" in 1|2|3) ;; *) JOBS=1 ;; esac
 [ "$MODE" = reset ] && FORCE=0
 # started by the screen-off keeper (common/dxauto.sh): wake lock expires by itself, stops when the battery is warm
 AUTO=0; [ "$HC_DXAUTO" = 1 ] && AUTO=1
+# started by the new/updated apps optimizer: settle its pending list from done.log
+HC_DEXOPT_NEW=${HC_DEXOPT_NEW:-0}
 T_AUTO=450
 
 mkdir -p "$HC_DATA"
@@ -93,20 +98,35 @@ notify() {
 
 # automatic: 3 h; manual: 12 h. A killed run must not hold the wake lock until the next reboot.
 lock() {
-  [ -w /sys/power/wake_lock ] || return 0
+  [ -w "$POWER/wake_lock" ] || return 0
   if [ "$AUTO" = 1 ]; then
-    echo "$WL 10800000000000" > /sys/power/wake_lock 2>/dev/null
+    echo "$WL 10800000000000" > "$POWER/wake_lock" 2>/dev/null
   else
-    echo "$WL 43200000000000" > /sys/power/wake_lock 2>/dev/null
+    echo "$WL 43200000000000" > "$POWER/wake_lock" 2>/dev/null
   fi
 }
-unlock() { [ -w /sys/power/wake_unlock ] && echo "$WL" > /sys/power/wake_unlock 2>/dev/null; }
+unlock() { [ -w "$POWER/wake_unlock" ] && echo "$WL" > "$POWER/wake_unlock" 2>/dev/null; }
+
+# new/updated apps optimizer: drop attempted packages (ok and fail) from its pending list.
+# Unattempted entries (interrupted before compiling) stay for the next screen-off.
+settle_new_pending() {
+  [ "$HC_DEXOPT_NEW" = 1 ] || return 0
+  [ "$(cat "$HC_DATA/dexopt_new.run" 2>/dev/null)" = "$$" ] || return 0
+  if [ -f "$D/done.log" ] && [ -f "$HC_DATA/dexopt_new.pending" ]; then
+    _st="$HC_DATA/.dxn_settle.tmp"
+    awk -F'|' 'NR==FNR { done[$2] = 1; next } !($1 in done)' "$D/done.log" "$HC_DATA/dexopt_new.pending" > "$_st" 2>/dev/null && mv -f "$_st" "$HC_DATA/dexopt_new.pending"
+    rm -f "$_st"
+  fi
+  [ "$(cat "$HC_DATA/dexopt_new.run" 2>/dev/null)" = "$$" ] && rm -f "$HC_DATA/dexopt_new.run"
+  return 0
+}
 
 # shellcheck disable=SC2329
 cleanup() {
   for _w in $WP; do kill "$_w" 2>/dev/null; done
   unlock
   if [ "$PHASE" = running ]; then PHASE=stopped; wstate "$(date +%s)" killed; fi
+  settle_new_pending
   rm -f "$D/pid" "$D"/cur.* "$D"/note.*
 }
 trap cleanup EXIT
@@ -151,7 +171,7 @@ guard() {
       : > "$D/stop"; return 1 ;;
     esac
   fi
-  _a=$(df -k /data 2>/dev/null | tail -n 1 | awk '{print $(NF-2)}')
+  _a=$(df -k "$DATA_MNT" 2>/dev/null | tail -n 1 | awk '{print $(NF-2)}')
   if ! num "$_a"; then
     [ -e "$D/reason" ] || echo storage > "$D/reason"
     : > "$D/stop"; return 1
@@ -256,9 +276,11 @@ else
   esac
 fi
 [ "$AUTO" = 1 ] && _msg="Auto optimize: $_msg"
-if [ -f "${MODDIR:-/data/adb/modules/hypercool}/common/klog.sh" ]; then
-  HC_DATA=${HC_DATA:-/data/adb/hypercool} . "${MODDIR:-/data/adb/modules/hypercool}/common/klog.sh"
-  if [ "$AUTO" = 1 ]; then klog screen-off "App optimization (auto)" "${_msg#Auto optimize: }"
+settle_new_pending
+if [ -f "$MODDIR/common/klog.sh" ]; then
+  HC_DATA=${HC_DATA:-/data/adb/hypercool} . "$MODDIR/common/klog.sh"
+  if [ "$AUTO" = 1 ] && [ "$HC_DEXOPT_NEW" = 1 ]; then klog screen-off "App optimization (new/updated apps, auto)" "${_msg#Auto optimize: }"
+  elif [ "$AUTO" = 1 ]; then klog screen-off "App optimization (auto)" "${_msg#Auto optimize: }"
   else klog tools "App optimization (manual)" "$_msg"; fi
 fi
 notify "$_msg"
